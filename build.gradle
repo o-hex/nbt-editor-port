@@ -1,5 +1,5 @@
 plugins {
-	id 'fabric-loom' version '1.10-SNAPSHOT'
+	id 'fabric-loom' version '1.14-SNAPSHOT'
 	id 'maven-publish'
 }
 
@@ -32,6 +32,10 @@ repositories {
 
 loom {
 	accessWidenerPath = file("src/main/resources/nbteditor.accesswidener")
+	mixin {
+		useLegacyMixinAp = true
+		defaultRefmapName = "nbteditor-refmap.json"
+	}
 }
 
 dependencies {
@@ -50,8 +54,8 @@ dependencies {
 	
 	implementation files("nbteditor_1.17/build/devlibs/nbteditor_1.17-0.0.0-dev.jar")
 	
-	modImplementation "maven.modrinth:modmenu:13.0.3"
-	modImplementation "maven.modrinth:nbt-autocomplete:nJhOBbir"
+	modImplementation "maven.modrinth:modmenu:17.0.0"
+	modImplementation "maven.modrinth:nbt-autocomplete:utAed06o"
 }
 
 processResources {
@@ -63,12 +67,12 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 16
+	it.options.release = 21
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_16
-	targetCompatibility = JavaVersion.VERSION_16
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
 }
 
 compileJava.dependsOn ":nbteditor_1.17:jar"
@@ -124,37 +128,28 @@ jar {
 	dependsOn mergeRefmapJson
 }
 
-def getGitHash() {
-	return "git rev-parse --verify --short HEAD".execute().text.trim()
-}
-
-task mergeDevLibs(type: Jar) {
-	dependsOn remapJar
-	dependsOn ":nbteditor_1.17:jar"
-	
-	from(zipTree(jar.archiveFile.get()))
-	
-	from(zipTree("nbteditor_1.17/build/devlibs/nbteditor_1.17-0.0.0-dev.jar")) {
-		include "**/*.class"
-	}
-	
-	archiveFile.set(file("${buildDir}/devlibs/nbteditor-${project.mod_version}-${getGitHash()}-dev.jar"))
-}
-
 task mergeLibs(type: Jar) {
 	dependsOn remapJar
 	dependsOn ":nbteditor_1.17:remapJar"
-	
+
 	from(zipTree(remapJar.archiveFile.get()))
-	
+
 	from(zipTree("nbteditor_1.17/build/libs/nbteditor_1.17-0.0.0.jar")) {
 		include "**/*.class"
 	}
-	
-	archiveFile.set(file("${buildDir}/libs/nbteditor-${project.mod_version}-${getGitHash()}.jar"))
+
+	// Output to a temp file first to avoid read/write conflict
+	archiveFile.set(file("${buildDir}/libs/nbteditor-${project.mod_version}-merged.jar"))
+
+	doLast {
+		// Delete the intermediate remapJar output and rename merged to final name
+		def finalFile = file("${buildDir}/libs/nbteditor-${project.mod_version}.jar")
+		delete finalFile
+		file("${buildDir}/libs/nbteditor-${project.mod_version}-merged.jar").renameTo(finalFile)
+	}
 }
 
-build.dependsOn mergeDevLibs, mergeLibs
+build.dependsOn mergeLibs
 
 // configure the maven publication
 publishing {

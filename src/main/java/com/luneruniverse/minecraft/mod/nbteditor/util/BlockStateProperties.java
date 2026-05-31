@@ -123,12 +123,12 @@ public class BlockStateProperties {
 	public Set<String> setValues(NbtCompound blockStateTag) {
 		Set<String> unset = new HashSet<>(properties.keySet());
 		for (String tag : blockStateTag.getKeys()) {
-			if (!blockStateTag.contains(tag, NbtElement.STRING_TYPE))
+			if (!blockStateTag.contains(tag) || blockStateTag.get(tag).getType() != NbtElement.STRING_TYPE)
 				continue;
 			BlockStateProperty property = properties.get(tag);
 			if (property == null)
 				continue;
-			String value = blockStateTag.getString(tag);
+			String value = blockStateTag.getString(tag, "");
 			if (property.options.contains(value)) {
 				property.value = value;
 				unset.remove(tag);

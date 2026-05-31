@@ -115,23 +115,23 @@ public class LoreCommand extends ClientCommand {
 			ItemStack item = heldItem.getItem();
 			
 			context.getSource().sendFeedback(TextInst.literal("[").formatted(Formatting.GRAY).append(TextInst.literal("+").formatted(Formatting.GREEN)).append(TextInst.literal("] ").formatted(Formatting.GRAY))
-					.styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/factory display lore add "))
-							.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextInst.of("/factory display lore add"))))
+					.styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand("/factory display lore add "))
+							.withHoverEvent(new HoverEvent.ShowText(TextInst.of("/factory display lore add"))))
 					.append(TextInst.literal("[").formatted(Formatting.GRAY).append(TextInst.literal("Clear").formatted(Formatting.RED)).append(TextInst.literal("] ").formatted(Formatting.GRAY))
-					.styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/factory display lore clear"))
-							.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextInst.of("/factory display lore clear"))))));
+					.styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand("/factory display lore clear"))
+							.withHoverEvent(new HoverEvent.ShowText(TextInst.of("/factory display lore clear"))))));
 			
 			List<Text> lore = ItemTagReferences.LORE.get(item);
 			int i = 0;
 			for (Text line : lore) {
 				final int finalI = i;
 				context.getSource().sendFeedback(TextInst.literal("[").formatted(Formatting.GRAY).append(TextInst.literal("-").formatted(Formatting.RED)).append(TextInst.literal("]").formatted(Formatting.GRAY))
-						.styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/factory display lore remove " + finalI))
-								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextInst.of("/factory display lore remove " + finalI))))
+						.styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand("/factory display lore remove " + finalI))
+								.withHoverEvent(new HoverEvent.ShowText(TextInst.of("/factory display lore remove " + finalI))))
+						// Screen.handleTextClick(Style) removed in 1.21.11 - use MixinLink.withRunClickEvent with direct command execution
 						.append(TextInst.literal(" ").formatted(Formatting.DARK_PURPLE).formatted(Formatting.ITALIC).append(line)
-						.styled(style -> MixinLink.withRunClickEvent(style, () -> MainUtil.client.currentScreen.handleTextClick(Style.EMPTY.withClickEvent(
-									new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/factory display lore set " + finalI + " " + FancyTextArgumentType.stringifyFancyText(line, StyleUtil.BASE_LORE_STYLE, true)))))
-								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextInst.of("/factory display lore set " + finalI))))));
+						.styled(style -> MixinLink.withRunClickEvent(style, () -> MainUtil.client.player.networkHandler.sendChatCommand("factory display lore set " + finalI + " " + FancyTextArgumentType.stringifyFancyText(line, StyleUtil.BASE_LORE_STYLE, true)))
+								.withHoverEvent(new HoverEvent.ShowText(TextInst.of("/factory display lore set " + finalI))))));
 				i++;
 			}
 			if (lore.isEmpty())

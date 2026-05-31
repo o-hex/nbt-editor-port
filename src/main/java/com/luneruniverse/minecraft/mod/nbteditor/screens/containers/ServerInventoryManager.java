@@ -36,14 +36,15 @@ public class ServerInventoryManager {
 	}
 	
 	public void onInventoryPacket(InventoryS2CPacket packet) {
-		ScreenHandler handler = getScreenHandler(packet.getSyncId());
+		// 1.21.11: InventoryS2CPacket uses syncId() and contents()
+		ScreenHandler handler = getScreenHandler(packet.syncId());
 		if (handler == null)
 			return;
-		
-		for (int i = 0; i < packet.getContents().size(); i++) {
+
+		for (int i = 0; i < packet.contents().size(); i++) {
 			Slot slot = handler.getSlot(i);
 			if (slot.inventory == MainUtil.client.player.getInventory())
-				serverInv.setStack(slot.getIndex(), packet.getContents().get(i).copy());
+				serverInv.setStack(slot.getIndex(), packet.contents().get(i).copy());
 		}
 	}
 	

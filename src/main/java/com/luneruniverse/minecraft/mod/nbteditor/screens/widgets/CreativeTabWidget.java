@@ -13,6 +13,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVTooltip;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Version;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.ConfigScreen;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
@@ -89,13 +90,13 @@ public class CreativeTabWidget implements MVDrawable, MVElement {
 	@Override
 	public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		MVDrawableHelper.drawTexture(matrices, bottom ? TEXTURE_BOTTOM : TEXTURE_TOP, x, y + (bottom ? 0 : 2), 0, bottom ? V_BOTTOM : V_TOP, WIDTH, 32);
-		
+
 		int xOffset = Version.<Integer>newSwitch()
 				.range("1.19.3", null, 5)
 				.range(null, "1.19.2", 6)
 				.get();
 		MVDrawableHelper.renderItem(matrices, 100.0F, false, item, x + xOffset, y + (bottom ? 5 : 11));
-		
+
 		if (isMouseOver(mouseX, mouseY))
 			tooltip.render(matrices, mouseX, mouseY);
 	}
@@ -110,8 +111,13 @@ public class CreativeTabWidget implements MVDrawable, MVElement {
 			onClick.run();
 			return true;
 		}
-		
+
 		return false;
 	}
-	
+
+	// 1.21.11+ signature
+	public boolean mouseClicked(Click click, boolean handled) {
+		return mouseClicked(click.x(), click.y(), click.button());
+	}
+
 }

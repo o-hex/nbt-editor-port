@@ -17,8 +17,9 @@ public class HideFlagsNBTTagReference implements TagReference<Boolean, ItemStack
 	public Boolean get(ItemStack object) {
 		if (!flag.isInThisVersion())
 			throw new IllegalArgumentException("The flag " + flag + " isn't available in this version of Minecraft!");
-		
-		return object.manager$hasNbt() && flag.isEnabled(object.manager$getNbt().getInt("HideFlags"));
+
+		// 1.21.11: getInt returns Optional<Integer>
+		return object.manager$hasNbt() && flag.isEnabled(object.manager$getNbt().getInt("HideFlags").orElse(0));
 	}
 	
 	@Override
@@ -26,7 +27,8 @@ public class HideFlagsNBTTagReference implements TagReference<Boolean, ItemStack
 		if (!flag.isInThisVersion())
 			throw new IllegalArgumentException("The flag " + flag + " isn't available in this version of Minecraft!");
 		
-		int flags = (object.manager$hasNbt() ? object.manager$getNbt().getInt("HideFlags") : 0);
+		// 1.21.11: getInt returns Optional<Integer>
+		int flags = (object.manager$hasNbt() ? object.manager$getNbt().getInt("HideFlags").orElse(0) : 0);
 		int newFlags = flag.set(flags, value);
 		if (newFlags == 0) {
 			if (object.manager$hasNbt())

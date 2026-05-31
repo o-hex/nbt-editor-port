@@ -7,6 +7,8 @@ import java.util.function.Consumer;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.NamedTextFieldWidget;
 
+import net.minecraft.client.gui.Click;
+
 public class ConfigValueNumber<T extends Number> extends NamedTextFieldWidget implements ConfigValue<T, ConfigValueNumber<T>> {
 	
 	public static ConfigValueNumber<Integer> forInt(int value, int defaultValue, int min, int max) {
@@ -61,8 +63,8 @@ public class ConfigValueNumber<T extends Number> extends NamedTextFieldWidget im
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		boolean output = super.mouseClicked(mouseX, mouseY, button);
+	public boolean mouseClicked(Click click, boolean handled) {
+		boolean output = super.mouseClicked(click, handled);
 		setMultiFocused(output);
 		return output;
 	}

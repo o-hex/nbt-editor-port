@@ -25,18 +25,23 @@ import com.luneruniverse.minecraft.mod.nbteditor.tagreferences.specific.data.Enc
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.PropertyMap;
 
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.ProfileComponent;
-import net.minecraft.component.type.UnbreakableComponent;
 import net.minecraft.component.type.WritableBookContentComponent;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.TypedEntityData;
+import net.minecraft.util.Unit;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtString;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public class ItemTagReferences {
 	
@@ -58,25 +63,24 @@ public class ItemTagReferences {
 	public static final TagReference<Optional<String>, ItemStack> PROFILE_NAME = Version.<TagReference<Optional<String>, ItemStack>>newSwitch()
 			.range("1.20.5", null, () -> new ComponentTagReference<>(MVComponentType.PROFILE,
 					null,
-					component -> component == null ? Optional.empty() : component.name(),
-					name -> new ProfileComponent(name, Optional.empty(), new PropertyMap())))
+					component -> component == null ? Optional.empty() : MVMisc.getProfileComponentName(component),
+					name -> MVMisc.createProfileComponent(name, Optional.empty(), PropertyMap.EMPTY)))
 			.range(null, "1.20.4", () -> TagReference.forItems(Optional::empty, new GameProfileNameNBTTagReference()))
 			.get();
 	public static final TagReference<Optional<GameProfile>, ItemStack> PROFILE = Version.<TagReference<Optional<GameProfile>, ItemStack>>newSwitch()
 			.range("1.20.5", null, () -> new ComponentTagReference<>(MVComponentType.PROFILE,
 					null,
-					profile -> Optional.ofNullable(profile).map(ProfileComponent::gameProfile),
-					profile -> profile.map(ProfileComponent::new).orElse(null)))
+					profile -> Optional.ofNullable(profile).map(MVMisc::getProfileComponentGameProfile),
+					profile -> profile.map(MVMisc::createProfileComponentFromGameProfile).orElse(null)))
 			.range(null, "1.20.4", () -> TagReference.forItems(Optional::empty, new GameProfileNBTTagReference()))
 			.get();
 	
 	public static final TagReference<List<AttributeData>, ItemStack> ATTRIBUTES = Version.<TagReference<List<AttributeData>, ItemStack>>newSwitch()
 			.range("1.20.5", null, () -> new ComponentTagReference<>(MVComponentType.ATTRIBUTE_MODIFIERS,
-					() -> new AttributeModifiersComponent(List.of(), true),
+					() -> AttributeModifiersComponent.DEFAULT,
 					component -> component.modifiers().stream().map(AttributeData::fromComponentEntry).collect(Collectors.toList()),
 					(component, list) -> new AttributeModifiersComponent(
-							list.stream().map(AttributeData::toComponentEntry).toList(),
-							component == null ? true : component.showInTooltip())))
+							list.stream().map(AttributeData::toComponentEntry).toList())))
 			.range(null, "1.20.4", () -> TagReference.forItems(ArrayList::new, new AttributesNBTTagReference(AttributesNBTTagReference.NBTLayout.ITEM_OLD)))
 			.get();
 	
@@ -89,7 +93,7 @@ public class ItemTagReferences {
 			.get();
 	
 	public static final TagReference<Boolean, ItemStack> UNBREAKABLE = Version.<TagReference<Boolean, ItemStack>>newSwitch()
-			.range("1.20.5", null, () -> ComponentTagReference.forExistance(MVComponentType.UNBREAKABLE, () -> new UnbreakableComponent(true)))
+			.range("1.20.5", null, () -> ComponentTagReference.forExistance(MVComponentType.UNBREAKABLE, () -> Unit.INSTANCE))
 			.range(null, "1.20.4", () -> TagReference.forItems(() -> false, new NBTTagReference<>(Boolean.class, "Unbreakable")))
 			.get();
 	
@@ -103,19 +107,58 @@ public class ItemTagReferences {
 					null,
 					component -> component == null ? new HashMap<>() : new HashMap<>(component.properties()),
 					BlockStateComponent::new))
+			// 1.21.11: asString() returns Optional<String>
 			.range(null, "1.20.4", () -> TagReference.forItems(HashMap::new, TagReference.forMaps(
-					element -> element instanceof NbtString str ? str.asString() : null,
+					element -> element instanceof NbtString str ? str.asString().orElse(null) : null,
 					NbtString::of,
 					new NBTTagReference<>(NbtCompound.class, "BlockStateTag"))))
 			.get();
 	
+	// 1.21.11: BLOCK_ENTITY_DATA changed from NbtComponent to TypedEntityData<BlockEntityType<?>>
+	@SuppressWarnings("unchecked")
 	public static final TagReference<NbtCompound, ItemStack> BLOCK_ENTITY_DATA = Version.<TagReference<NbtCompound, ItemStack>>newSwitch()
-			.range("1.20.5", null, () -> getComponentTagRefOfNBT(MVComponentType.BLOCK_ENTITY_DATA))
+			.range("1.21.11", null, () -> new ComponentTagReference<>(
+					(MVComponentType<TypedEntityData<BlockEntityType<?>>>) (MVComponentType<?>) MVComponentType.BLOCK_ENTITY_DATA,
+					null,
+					typedData -> {
+						if (typedData == null) return new NbtCompound();
+						NbtCompound nbt = typedData.copyNbtWithoutId();
+						// Add the id back so callers can access it
+						nbt.putString("id", Registries.BLOCK_ENTITY_TYPE.getId(typedData.getType()).toString());
+						return nbt;
+					},
+					nbt -> {
+						String idStr = nbt.getString("id").orElse("minecraft:chest");
+						Identifier id = Identifier.tryParse(idStr);
+						BlockEntityType<?> type = id != null ? Registries.BLOCK_ENTITY_TYPE.get(id) : BlockEntityType.CHEST;
+						if (type == null) type = BlockEntityType.CHEST;
+						return TypedEntityData.create(type, nbt);
+					}))
+			.range("1.20.5", "1.21.10", () -> getComponentTagRefOfNBT(MVComponentType.BLOCK_ENTITY_DATA_OLD))
 			.range(null, "1.20.4", () -> TagReference.forItems(NbtCompound::new, new NBTTagReference<>(NbtCompound.class, "BlockEntityTag")))
 			.get();
-	
+
+	// 1.21.11: ENTITY_DATA changed from NbtComponent to TypedEntityData<EntityType<?>>
+	@SuppressWarnings("unchecked")
 	public static final TagReference<NbtCompound, ItemStack> ENTITY_DATA = Version.<TagReference<NbtCompound, ItemStack>>newSwitch()
-			.range("1.20.5", null, () -> getComponentTagRefOfNBT(MVComponentType.ENTITY_DATA))
+			.range("1.21.11", null, () -> new ComponentTagReference<>(
+					(MVComponentType<TypedEntityData<EntityType<?>>>) (MVComponentType<?>) MVComponentType.ENTITY_DATA,
+					null,
+					typedData -> {
+						if (typedData == null) return new NbtCompound();
+						NbtCompound nbt = typedData.copyNbtWithoutId();
+						// Add the id back so callers can access it
+						nbt.putString("id", Registries.ENTITY_TYPE.getId(typedData.getType()).toString());
+						return nbt;
+					},
+					nbt -> {
+						String idStr = nbt.getString("id").orElse("minecraft:pig");
+						Identifier id = Identifier.tryParse(idStr);
+						EntityType<?> type = id != null ? Registries.ENTITY_TYPE.get(id) : EntityType.PIG;
+						if (type == null) type = EntityType.PIG;
+						return TypedEntityData.create(type, nbt);
+					}))
+			.range("1.20.5", "1.21.10", () -> getComponentTagRefOfNBT(MVComponentType.ENTITY_DATA_OLD))
 			.range(null, "1.20.4", () -> TagReference.forItems(NbtCompound::new, new NBTTagReference<>(NbtCompound.class, "EntityTag")))
 			.get();
 	

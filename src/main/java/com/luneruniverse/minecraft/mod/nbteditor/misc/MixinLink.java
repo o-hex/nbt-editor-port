@@ -72,7 +72,7 @@ public class MixinLink {
 	public static Style withRunClickEvent(Style style, Runnable onClick) {
 		String id = "\0nbteditor_runnable@" + new Random().nextLong(); // \0 is not valid in file paths on most OSs
 		events.put(id, onClick);
-		return style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, id));
+		return style.withClickEvent(new ClickEvent.OpenFile(id));
 	}
 	public static boolean tryRunClickEvent(String id) {
 		Runnable onClick = events.get(id);
@@ -171,7 +171,8 @@ public class MixinLink {
 	public static NbtElement parseSpecialElement(StringReader reader) throws CommandSyntaxException {
 		specialNumbers.add(Thread.currentThread());
 		try {
-			return new StringNbtReader(reader).parseElement();
+			// 1.21.11: StringNbtReader API changed to static read(StringReader) method
+			return StringNbtReader.fromOps(net.minecraft.nbt.NbtOps.INSTANCE).read(reader);
 		} finally {
 			specialNumbers.remove(Thread.currentThread());
 		}
@@ -187,7 +188,11 @@ public class MixinLink {
 		if (!creativeInv && !NBTEditorClient.SERVER_CONN.isScreenEditable())
 			return;
 		
-		if (!Screen.hasControlDown())
+		// Screen.hasControlDown() removed in 1.21.11 - use GLFW directly
+		long windowHandle = net.minecraft.client.MinecraftClient.getInstance().getWindow().getHandle();
+		boolean ctrlDown = org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS ||
+				org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+		if (!ctrlDown)
 			return;
 		
 		if (slot instanceof CreativeInventoryScreen.CreativeSlot creativeSlot)

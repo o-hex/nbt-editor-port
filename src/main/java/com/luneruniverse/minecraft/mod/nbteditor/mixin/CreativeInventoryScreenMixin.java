@@ -1,5 +1,6 @@
 package com.luneruniverse.minecraft.mod.nbteditor.mixin;
 
+import net.minecraft.client.input.KeyInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -27,8 +28,9 @@ public class CreativeInventoryScreenMixin {
 			GetLostItemCommand.addToHistory(cursor);
 	}
 	
-	@Inject(method = "keyPressed", at = @At(value = "HEAD"), cancellable = true)
-	private void keyPressed(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> info) {
-		MixinLink.keyPressed((CreativeInventoryScreen) (Object) this, keyCode, scanCode, modifiers, info);
+	// 1.21.11: keyPressed(KeyInput) instead of keyPressed(int, int, int)
+	@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At(value = "HEAD"), cancellable = true)
+	private void keyPressed(KeyInput input, CallbackInfoReturnable<Boolean> info) {
+		MixinLink.keyPressed((CreativeInventoryScreen) (Object) this, input.key(), input.scancode(), input.modifiers(), info);
 	}
 }

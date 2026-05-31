@@ -15,25 +15,30 @@ import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.component.type.SuspiciousStewEffectsComponent;
-import net.minecraft.component.type.UnbreakableComponent;
 import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
-import net.minecraft.item.BlockPredicatesChecker;
 import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.text.Text;
 import net.minecraft.util.Unit;
 
 public class MVComponentType<T> {
-	
+
 	public static final MVComponentType<AttributeModifiersComponent> ATTRIBUTE_MODIFIERS =
 			new MVComponentType<>(() -> DataComponentTypes.ATTRIBUTE_MODIFIERS);
-	public static final MVComponentType<NbtComponent> BLOCK_ENTITY_DATA =
+	// 1.21.11: BLOCK_ENTITY_DATA changed from NbtComponent to TypedEntityData<BlockEntityType<?>>
+	// Use Object as the type parameter to handle both cases
+	public static final MVComponentType<Object> BLOCK_ENTITY_DATA =
 			new MVComponentType<>(() -> DataComponentTypes.BLOCK_ENTITY_DATA);
+	// For 1.20.5-1.21.10 where it was NbtComponent - same component, different type
+	@SuppressWarnings("unchecked")
+	public static final MVComponentType<NbtComponent> BLOCK_ENTITY_DATA_OLD =
+			(MVComponentType<NbtComponent>) (MVComponentType<?>) BLOCK_ENTITY_DATA;
 	public static final MVComponentType<BlockStateComponent> BLOCK_STATE =
 			new MVComponentType<>(() -> DataComponentTypes.BLOCK_STATE);
-	public static final MVComponentType<BlockPredicatesChecker> CAN_BREAK =
+	// CAN_BREAK and CAN_PLACE_ON types changed in 1.21.11 - use Object as generic type
+	public static final MVComponentType<Object> CAN_BREAK =
 			new MVComponentType<>(() -> DataComponentTypes.CAN_BREAK);
-	public static final MVComponentType<BlockPredicatesChecker> CAN_PLACE_ON =
+	public static final MVComponentType<Object> CAN_PLACE_ON =
 			new MVComponentType<>(() -> DataComponentTypes.CAN_PLACE_ON);
 	public static final MVComponentType<NbtComponent> CUSTOM_DATA =
 			new MVComponentType<>(() -> DataComponentTypes.CUSTOM_DATA);
@@ -43,12 +48,20 @@ public class MVComponentType<T> {
 			new MVComponentType<>(() -> DataComponentTypes.DYED_COLOR);
 	public static final MVComponentType<ItemEnchantmentsComponent> ENCHANTMENTS =
 			new MVComponentType<>(() -> DataComponentTypes.ENCHANTMENTS);
-	public static final MVComponentType<NbtComponent> ENTITY_DATA =
+	// 1.21.11: ENTITY_DATA changed from NbtComponent to TypedEntityData<EntityType<?>>
+	// Use Object as the type parameter to handle both cases
+	public static final MVComponentType<Object> ENTITY_DATA =
 			new MVComponentType<>(() -> DataComponentTypes.ENTITY_DATA);
+	// For 1.20.5-1.21.10 where it was NbtComponent - same component, different type
+	@SuppressWarnings("unchecked")
+	public static final MVComponentType<NbtComponent> ENTITY_DATA_OLD =
+			(MVComponentType<NbtComponent>) (MVComponentType<?>) ENTITY_DATA;
+	// HIDE_ADDITIONAL_TOOLTIP and HIDE_TOOLTIP removed in 1.21.11
+	// These were consolidated or removed in the component type changes
 	public static final MVComponentType<Unit> HIDE_ADDITIONAL_TOOLTIP =
-			new MVComponentType<>(() -> DataComponentTypes.HIDE_ADDITIONAL_TOOLTIP);
+			new MVComponentType<>(() -> null);
 	public static final MVComponentType<Unit> HIDE_TOOLTIP =
-			new MVComponentType<>(() -> DataComponentTypes.HIDE_TOOLTIP);
+			new MVComponentType<>(() -> null);
 	public static final MVComponentType<Text> ITEM_NAME =
 			new MVComponentType<>(() -> DataComponentTypes.ITEM_NAME);
 	public static final MVComponentType<LoreComponent> LORE =
@@ -67,7 +80,8 @@ public class MVComponentType<T> {
 			new MVComponentType<>(() -> DataComponentTypes.SUSPICIOUS_STEW_EFFECTS);
 	public static final MVComponentType<ArmorTrim> TRIM =
 			new MVComponentType<>(() -> DataComponentTypes.TRIM);
-	public static final MVComponentType<UnbreakableComponent> UNBREAKABLE =
+	// UNBREAKABLE type changed in 1.21.11 - use Unit instead
+	public static final MVComponentType<Unit> UNBREAKABLE =
 			new MVComponentType<>(() -> DataComponentTypes.UNBREAKABLE);
 	public static final MVComponentType<WritableBookContentComponent> WRITABLE_BOOK_CONTENT =
 			new MVComponentType<>(() -> DataComponentTypes.WRITABLE_BOOK_CONTENT);
@@ -75,9 +89,9 @@ public class MVComponentType<T> {
 			new MVComponentType<>(() -> DataComponentTypes.WRITTEN_BOOK_CONTENT);
 	public static final MVComponentType<JukeboxPlayableComponent> JUKEBOX_PLAYABLE =
 			new MVComponentType<>(() -> DataComponentTypes.JUKEBOX_PLAYABLE, "1.20.6", "1.21.0");
-	
+
 	private final Object component;
-	
+
 	public MVComponentType(Supplier<Object> component) {
 		this.component = (NBTManagers.COMPONENTS_EXIST ? component.get() : null);
 	}
@@ -87,11 +101,19 @@ public class MVComponentType<T> {
 				.range(null, maxMissingVersion, () -> null)
 				.get();
 	}
-	
+
 	public Object getInternalValue() {
 		if (component == null)
 			throw new IllegalStateException("Components aren't in this version!");
 		return component;
 	}
-	
+
+	/**
+	 * Returns the internal component value, or null if the component type doesn't exist.
+	 * Use this for graceful handling of removed component types in newer versions.
+	 */
+	public Object getInternalValueOrNull() {
+		return component;
+	}
+
 }

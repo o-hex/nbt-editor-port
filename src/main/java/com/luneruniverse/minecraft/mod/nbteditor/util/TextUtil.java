@@ -36,7 +36,7 @@ public class TextUtil {
 			
 			if (str.startsWith("[LINK] ")) {
 				String url = str.substring("[LINK] ".length());
-				line = TextInst.literal(url).styled(style -> style.withClickEvent(new ClickEvent(Action.OPEN_URL, url))
+				line = TextInst.literal(url).styled(style -> style.withClickEvent(MVMisc.createClickEvent(Action.OPEN_URL, url))
 						.withUnderline(true).withItalic(true).withColor(Formatting.GOLD));
 			}
 			if (str.startsWith("[FORMAT] ")) {
@@ -139,7 +139,7 @@ public class TextUtil {
 	
 	public static Text attachFileTextOptions(EditableText link, File file) {
 		return link.append(" ").append(TextInst.translatable("nbteditor.file_options.show").styled(style ->
-				style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE,
+				style.withClickEvent(MVMisc.createClickEvent(ClickEvent.Action.OPEN_FILE,
 						file.getAbsoluteFile().getParentFile().getAbsolutePath()))))
 				.append(" ").append(TextInst.translatable("nbteditor.file_options.delete").styled(style ->
 				MixinLink.withRunClickEvent(style, () -> MainUtil.client.setScreen(

@@ -49,9 +49,9 @@ public class ImportScreen extends OverlaySupportingScreen {
 			if (file.getName().endsWith(".nbt")) {
 				try (FileInputStream in = new FileInputStream(file)) {
 					NbtCompound nbt = MainUtil.readNBT(in);
-					if (defaultDataVersion.isEmpty() && !nbt.contains("DataVersion", NbtElement.NUMBER_TYPE))
+					if (defaultDataVersion.isEmpty() && !(nbt.contains("DataVersion") && nbt.get("DataVersion").getType() == NbtElement.INT_TYPE))
 						MainUtil.client.player.sendMessage(TextUtil.parseTranslatableFormatted("nbteditor.nbt.import.data_version.unknown", file.getName()), false);
-					if (nbt.getInt("DataVersion") > Version.getDataVersion())
+					if (nbt.getInt("DataVersion").orElse(0) > Version.getDataVersion())
 						MainUtil.client.player.sendMessage(TextInst.translatable("nbteditor.nbt.import.data_version.new", file.getName()), false);
 					LocalNBT.deserialize(nbt, defaultDataVersion.orElse(Version.getDataVersion())).ifPresent(localNBT -> {
 						if (localNBT instanceof LocalItem item)

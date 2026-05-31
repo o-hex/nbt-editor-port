@@ -2,6 +2,9 @@ package com.luneruniverse.minecraft.mod.nbteditor.screens.configurable;
 
 import java.util.function.BiFunction;
 
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 
 public class ConfigHiddenData<S extends ConfigPath, D> implements ConfigPath {
@@ -71,20 +74,20 @@ public class ConfigHiddenData<S extends ConfigPath, D> implements ConfigPath {
 	
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		return visible.mouseClicked(mouseX, mouseY, button);
+	public boolean mouseClicked(Click click, boolean handled) {
+		return visible.mouseClicked(click, handled);
 	}
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-		return visible.mouseReleased(mouseX, mouseY, button);
+	public boolean mouseReleased(Click click) {
+		return visible.mouseReleased(click);
 	}
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
 		visible.mouseMoved(mouseX, mouseY);
 	}
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-		return visible.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+		return visible.mouseDragged(click, deltaX, deltaY);
 	}
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
@@ -94,18 +97,18 @@ public class ConfigHiddenData<S extends ConfigPath, D> implements ConfigPath {
 	public boolean isMouseOver(double mouseX, double mouseY) {
 		return visible.isMouseOver(mouseX, mouseY);
 	}
-	
+
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		return visible.keyPressed(keyCode, scanCode, modifiers);
+	public boolean keyPressed(KeyInput input) {
+		return visible.keyPressed(input);
 	}
 	@Override
-	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-		return visible.keyReleased(keyCode, scanCode, modifiers);
+	public boolean keyReleased(KeyInput input) {
+		return visible.keyReleased(input);
 	}
 	@Override
-	public boolean charTyped(char chr, int modifiers) {
-		return visible.charTyped(chr, modifiers);
+	public boolean charTyped(CharInput input) {
+		return visible.charTyped(input);
 	}
 	
 	@Override

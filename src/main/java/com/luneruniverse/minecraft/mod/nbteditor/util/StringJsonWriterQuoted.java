@@ -2,18 +2,66 @@ package com.luneruniverse.minecraft.mod.nbteditor.util;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.regex.Pattern;
 
 import com.google.common.collect.Lists;
 import com.luneruniverse.minecraft.mod.nbteditor.mixin.StringNbtWriterAccessor;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.ConfigScreen;
 
 import net.minecraft.nbt.NbtByte;
+import net.minecraft.nbt.NbtByteArray;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtDouble;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtFloat;
+import net.minecraft.nbt.NbtInt;
+import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtLong;
+import net.minecraft.nbt.NbtLongArray;
+import net.minecraft.nbt.NbtShort;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.nbt.visitor.StringNbtWriter;
 
 public class StringJsonWriterQuoted extends StringNbtWriter {
+
+	// Pattern for simple NBT names that don't need escaping (alphanumeric, underscore, hyphen, dot, plus)
+	// This replaces StringNbtWriter.SIMPLE_NAME which was removed in 1.21.11
+	private static final Pattern SIMPLE_NAME = Pattern.compile("[A-Za-z0-9._+-]+");
+
+	/**
+	 * Apply this visitor to an NbtElement and return the string representation.
+	 * This replaces the removed StringNbtWriter.apply() method in 1.21.11.
+	 */
+	public String apply(NbtElement element) {
+		// Clear the result StringBuilder
+		((StringNbtWriterAccessor) this).getResult().setLength(0);
+		// Visit the element based on its type
+		visitElement(element);
+		// Return the result
+		return ((StringNbtWriterAccessor) this).getResult().toString();
+	}
+
+	/**
+	 * Visit an NbtElement by dispatching to the appropriate visit method based on type.
+	 */
+	private void visitElement(NbtElement element) {
+		switch (element.getType()) {
+			case NbtElement.BYTE_TYPE -> visitByte((NbtByte) element);
+			case NbtElement.SHORT_TYPE -> visitShort((NbtShort) element);
+			case NbtElement.INT_TYPE -> visitInt((NbtInt) element);
+			case NbtElement.LONG_TYPE -> visitLong((NbtLong) element);
+			case NbtElement.FLOAT_TYPE -> visitFloat((NbtFloat) element);
+			case NbtElement.DOUBLE_TYPE -> visitDouble((NbtDouble) element);
+			case NbtElement.BYTE_ARRAY_TYPE -> visitByteArray((NbtByteArray) element);
+			case NbtElement.STRING_TYPE -> visitString((NbtString) element);
+			case NbtElement.LIST_TYPE -> visitList((NbtList) element);
+			case NbtElement.COMPOUND_TYPE -> visitCompound((NbtCompound) element);
+			case NbtElement.INT_ARRAY_TYPE -> visitIntArray((NbtIntArray) element);
+			case NbtElement.LONG_ARRAY_TYPE -> visitLongArray((NbtLongArray) element);
+			default -> ((StringNbtWriterAccessor) this).getResult().append(element.asString().orElse(""));
+		}
+	}
 	
 	@Override
 	public void visitByte(NbtByte element) {
@@ -27,18 +75,21 @@ public class StringJsonWriterQuoted extends StringNbtWriter {
 	
 	@Override
 	public void visitString(NbtString element) {
-		((StringNbtWriterAccessor) this).getResult().append(ConfigScreen.isSingleQuotesAllowed() ? NbtString.escape(element.asString()) : escape(element.asString()));
+		// 1.21.11: asString() returns Optional
+		String value = element.asString().orElse("");
+		((StringNbtWriterAccessor) this).getResult().append(ConfigScreen.isSingleQuotesAllowed() ? NbtString.escape(value) : escape(value));
 	}
 	
     @Override
     public void visitList(NbtList element) {
 		StringBuilder result = ((StringNbtWriterAccessor) this).getResult();
-		
+
         result.append('[');
         for (int i = 0; i < element.size(); ++i) {
             if (i != 0) {
                 result.append(',');
             }
+            // Use apply() method to convert element to string
             result.append(new StringJsonWriterQuoted().apply(element.get(i)));
         }
         result.append(']');
@@ -47,7 +98,7 @@ public class StringJsonWriterQuoted extends StringNbtWriter {
 	@Override
 	public void visitCompound(NbtCompound compound) {
 		StringBuilder result = ((StringNbtWriterAccessor) this).getResult();
-		
+
 		result.append('{');
         ArrayList<String> list = Lists.newArrayList(compound.getKeys());
         Collections.sort(list);
@@ -55,6 +106,7 @@ public class StringJsonWriterQuoted extends StringNbtWriter {
             if (result.length() != 1) {
                 result.append(',');
             }
+            // Use apply() method to convert element to string
             result.append(escapeNameWithQuotes(string)).append(':').append(new StringJsonWriterQuoted().apply(compound.get(string)));
         }
         result.append('}');
@@ -67,13 +119,26 @@ public class StringJsonWriterQuoted extends StringNbtWriter {
 		return "\"" + output + "\"";
 	}
 	
+	/**
+	 * Escape a key name for NBT SNBT format.
+	 * Replaces StringNbtWriter.escapeName() which was removed in 1.21.11.
+	 */
 	protected static String escapeName(String str) {
-		String superEsc = StringNbtWriter.escapeName(str);
-		
-		if (ConfigScreen.isSingleQuotesAllowed() || superEsc.equals(str))
-			return superEsc;
-		else
+		// Check if the string matches the simple name pattern (no escaping needed)
+		if (SIMPLE_NAME.matcher(str).matches()) {
+			// Simple name, no escaping needed
+			if (ConfigScreen.isSingleQuotesAllowed()) {
+				return str;
+			} else {
+				return str;
+			}
+		}
+		// Need to escape the string
+		if (ConfigScreen.isSingleQuotesAllowed()) {
+			return NbtString.escape(str);
+		} else {
 			return escape(str);
+		}
 	}
 	
 	// From NbtString.escape

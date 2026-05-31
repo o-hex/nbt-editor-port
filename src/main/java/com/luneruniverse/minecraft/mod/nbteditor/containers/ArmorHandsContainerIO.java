@@ -17,15 +17,15 @@ public class ArmorHandsContainerIO implements NonItemNBTContainerIO {
 	@Override
 	public ItemStack[] readNBT(NbtCompound container, SourceContainerType source) {
 		ItemStack[] items = new ItemStack[6];
-		
-		NbtList armorItemsNbt = container.getList("ArmorItems", NbtElement.COMPOUND_TYPE);
+
+		NbtList armorItemsNbt = container.getListOrEmpty("ArmorItems");
 		for (int i = 0; i < armorItemsNbt.size() && i < 4; i++)
-			items[3 - i] = NBTManagers.ITEM.deserialize(armorItemsNbt.getCompound(i), true);
-		
-		NbtList handItemsNbt = container.getList("HandItems", NbtElement.COMPOUND_TYPE);
+			items[3 - i] = NBTManagers.ITEM.deserialize(armorItemsNbt.getCompound(i).orElse(new NbtCompound()), true);
+
+		NbtList handItemsNbt = container.getListOrEmpty("HandItems");
 		for (int i = 0; i < handItemsNbt.size() && i < 2; i++)
-			items[4 + i] = NBTManagers.ITEM.deserialize(handItemsNbt.getCompound(i), true);
-		
+			items[4 + i] = NBTManagers.ITEM.deserialize(handItemsNbt.getCompound(i).orElse(new NbtCompound()), true);
+
 		return items;
 	}
 	

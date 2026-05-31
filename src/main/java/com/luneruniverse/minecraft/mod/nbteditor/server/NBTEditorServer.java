@@ -43,7 +43,9 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtDouble;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.util.Uuids;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.LecternScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
@@ -75,6 +77,29 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 			return true;
 		return serverThreads.containsKey(Thread.currentThread());
 	}
+
+	private static boolean containsUuid(NbtCompound nbt, String key) {
+		return nbt.contains(key) && nbt.get(key).getType() == NbtElement.INT_ARRAY_TYPE;
+	}
+
+	private static UUID getUuid(NbtCompound nbt, String key) {
+		return nbt.getIntArray(key).map(Uuids::toUuid).orElse(null);
+	}
+
+	private static int[] uuidToIntArray(UUID uuid) {
+		long most = uuid.getMostSignificantBits();
+		long least = uuid.getLeastSignificantBits();
+		return new int[] {
+			(int) (most >> 32),
+			(int) most,
+			(int) (least >> 32),
+			(int) least
+		};
+	}
+
+	private static void putUuid(NbtCompound nbt, String key, UUID uuid) {
+		nbt.put(key, new NbtIntArray(uuidToIntArray(uuid)));
+	}
 	
 	public NBTEditorServer() {
 		MVServerNetworking.registerListener(SetCursorC2SPacket.ID, this::onSetCursorPacket);
@@ -98,9 +123,8 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 	private void onSetCursorPacket(SetCursorC2SPacket packet, ServerPlayerEntity player) {
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
-		
+
 		player.currentScreenHandler.setCursorStack(packet.getItem());
-		player.currentScreenHandler.setPreviousCursorStack(packet.getItem());
 	}
 	
 	private void onSetSlotPacket(SetSlotC2SPacket packet, ServerPlayerEntity player) {
@@ -129,7 +153,7 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
 		
-		ServerWorld world = player.getServer().getWorld(packet.getWorld());
+		ServerWorld world = ((ServerWorld) player.getEntityWorld()).getServer().getWorld(packet.getWorld());
 		if (world != null) {
 			BlockEntity blockEntity = world.getBlockEntity(packet.getPos());
 			if (blockEntity != null) {
@@ -168,7 +192,7 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
 		
-		ServerWorld world = player.getServer().getWorld(packet.getWorld());
+		ServerWorld world = ((ServerWorld) player.getEntityWorld()).getServer().getWorld(packet.getWorld());
 		if (world != null) {
 			Entity entity = world.getEntity(packet.getUUID());
 			if (entity != null && !(entity instanceof PlayerEntity)) {
@@ -187,7 +211,7 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
 		
-		ServerWorld world = player.getServer().getWorld(packet.getWorld());
+		ServerWorld world = ((ServerWorld) player.getEntityWorld()).getServer().getWorld(packet.getWorld());
 		if (world == null)
 			return;
 		
@@ -221,7 +245,7 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
 		
-		ServerWorld world = player.getServer().getWorld(packet.getWorld());
+		ServerWorld world = ((ServerWorld) player.getEntityWorld()).getServer().getWorld(packet.getWorld());
 		if (world == null)
 			return;
 		
@@ -230,20 +254,20 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 			return;
 		
 		UUID newUUID = packet.getUUID();
-		if (packet.getNbt().containsUuid("UUID")) {
-			newUUID = packet.getNbt().getUuid("UUID");
+		if (containsUuid(packet.getNbt(), "UUID")) {
+			newUUID = getUuid(packet.getNbt(), "UUID");
 			if (!packet.getUUID().equals(newUUID) && world.getEntity(newUUID) != null) {
 				newUUID = packet.getUUID();
-				packet.getNbt().putUuid("UUID", newUUID);
+				putUuid(packet.getNbt(), "UUID", newUUID);
 			}
 		} else
-			packet.getNbt().putUuid("UUID", packet.getUUID());
+			putUuid(packet.getNbt(), "UUID", packet.getUUID());
 		
 		EntityType<?> entityType = MVRegistry.ENTITY_TYPE.get(packet.getId());
 		
 		if (packet.isRecreate() || !entity.getUuid().equals(newUUID) || entity.getType() != entityType) {
 			Entity vehicle = entity.getVehicle();
-			Vec3d pos = entity.getPos();
+			Vec3d pos = entity.getEntityPos();
 			float yaw = entity.getYaw();
 			float bodyYaw = (entity instanceof LivingEntity livingEntity ? livingEntity.bodyYaw : 0);
 			float headYaw = entity.getHeadYaw();
@@ -262,7 +286,7 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 			world.spawnEntity(entity);
 			readEntityNbtWithPassengers(world, entity, packet.getNbt());
 			if (vehicle != null)
-				entity.startRiding(vehicle, true);
+				entity.startRiding(vehicle);
 		} else {
 			entity.getDataTracker().reset();
 			readEntityNbtWithPassengers(world, entity, packet.getNbt());
@@ -273,19 +297,19 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		if (!ServerMVMisc.hasPermissionLevel(player, 2))
 			return;
 		
-		ServerWorld world = player.getServer().getWorld(packet.getWorld());
+		ServerWorld world = ((ServerWorld) player.getEntityWorld()).getServer().getWorld(packet.getWorld());
 		if (world == null) {
 			MVServerNetworking.send(player, new ViewEntityS2CPacket(packet.getRequestId(), null, null, null, null));
 			return;
 		}
 		
 		UUID uuid = UUID.randomUUID();
-		if (packet.getNbt().containsUuid("UUID")) {
-			UUID nbtUUID = packet.getNbt().getUuid("UUID");
+		if (containsUuid(packet.getNbt(), "UUID")) {
+			UUID nbtUUID = getUuid(packet.getNbt(), "UUID");
 			if (world.getEntity(nbtUUID) == null)
 				uuid = nbtUUID;
 			else
-				packet.getNbt().putUuid("UUID", uuid);
+				putUuid(packet.getNbt(), "UUID", uuid);
 		}
 		
 		Entity entity = ServerMVMisc.createEntity(MVRegistry.ENTITY_TYPE.get(packet.getId()), world);
@@ -305,24 +329,24 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 		NBTManagers.ENTITY.setNbt(entity, nbt);
 		
 		Map<UUID, Entity> passengers = entity.getPassengerList().stream().collect(Collectors.toMap(Entity::getUuid, Function.identity()));
-		NbtList passengersNbt = nbt.getList("Passengers", NbtElement.COMPOUND_TYPE);
+		NbtList passengersNbt = nbt.getList("Passengers").orElse(new NbtList());
 		Set<UUID> passengerUUIDs = new HashSet<>();
 		
 		for (NbtElement passengerNbtElement : passengersNbt) {
 			NbtCompound passengerNbt = (NbtCompound) passengerNbtElement;
-			if (!passengerNbt.containsUuid("UUID"))
-				passengerNbt.putUuid("UUID", UUID.randomUUID());
-			UUID passengerUUID = passengerNbt.getUuid("UUID");
+			if (!containsUuid(passengerNbt, "UUID"))
+				putUuid(passengerNbt, "UUID", UUID.randomUUID());
+			UUID passengerUUID = getUuid(passengerNbt, "UUID");
 			if (!passengerUUIDs.add(passengerUUID)) {
 				passengerUUID = UUID.randomUUID();
-				passengerNbt.putUuid("UUID", passengerUUID);
+				putUuid(passengerNbt, "UUID", passengerUUID);
 			}
 			Entity passenger = passengers.get(passengerUUID);
 			
 			Identifier passengerId = null;
-			if (passengerNbt.contains("id", NbtElement.STRING_TYPE)) {
+			if (passengerNbt.contains("id") && passengerNbt.get("id").getType() == NbtElement.STRING_TYPE) {
 				try {
-					passengerId = IdentifierInst.of(passengerNbt.getString("id"));
+					passengerId = IdentifierInst.of(passengerNbt.getString("id").orElse(""));
 					if (!MVRegistry.ENTITY_TYPE.containsId(passengerId))
 						passengerId = null;
 				} catch (InvalidIdentifierException e) {}
@@ -341,11 +365,11 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 				EntityType<?> passengerType = MVRegistry.ENTITY_TYPE.get(passengerId);
 				if (world.getEntity(passengerUUID) != null) {
 					passengerUUID = UUID.randomUUID();
-					passengerNbt.putUuid("UUID", passengerUUID);
+					putUuid(passengerNbt, "UUID", passengerUUID);
 				}
 				passenger = ServerMVMisc.createEntity(passengerType, world);
 				passenger.setUuid(passengerUUID);
-				passenger.startRiding(entity, true);
+				passenger.startRiding(entity);
 				world.spawnEntity(passenger);
 			}
 			

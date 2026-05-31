@@ -68,7 +68,18 @@ public class ServerMVMisc {
 			Reflection.getOptionalMethod(Entity.class, "method_5687", MethodType.methodType(boolean.class, int.class));
 	public static boolean hasPermissionLevel(PlayerEntity player, int level) {
 		return Version.<Boolean>newSwitch()
-				.range("1.21.2", null, () -> player.hasPermissionLevel(level))
+				// 1.21.11: use getPermissions().hasPermission(Permission.Level)
+				.range("1.21.11", null, () -> player.getPermissions().hasPermission(
+						new net.minecraft.command.permission.Permission.Level(
+								net.minecraft.command.permission.PermissionLevel.fromLevel(level))))
+				.range("1.21.2", "1.21.10", () -> {
+					try {
+						java.lang.reflect.Method method = PlayerEntity.class.getMethod("hasPermissionLevel", int.class);
+						return (Boolean) method.invoke(player, level);
+					} catch (Exception e) {
+						return false;
+					}
+				})
 				.range(null, "1.21.1", () -> Entity_hasPermissionLevel.get().invoke(player, level))
 				.get();
 	}

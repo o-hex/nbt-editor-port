@@ -8,6 +8,9 @@ import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVTooltip;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.Tickable;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
@@ -102,37 +105,37 @@ public class ConfigItem<V extends ConfigValue<?, V>> implements ConfigPath {
 	
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		return value.mouseClicked(mouseX - valueOffsetX, mouseY - valueOffsetY, button);
+	public boolean mouseClicked(Click click, boolean handled) {
+		return value.mouseClicked(new Click(click.x() - valueOffsetX, click.y() - valueOffsetY, click.buttonInfo()), handled);
 	}
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-		return value.mouseReleased(mouseX - valueOffsetX, mouseY - valueOffsetY, button);
+	public boolean mouseReleased(Click click) {
+		return value.mouseReleased(new Click(click.x() - valueOffsetX, click.y() - valueOffsetY, click.buttonInfo()));
 	}
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
 		value.mouseMoved(mouseX - valueOffsetX, mouseY - valueOffsetY);
 	}
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-		return value.mouseDragged(mouseX - valueOffsetX, mouseY - valueOffsetY, button, deltaX, deltaY);
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+		return value.mouseDragged(new Click(click.x() - valueOffsetX, click.y() - valueOffsetY, click.buttonInfo()), deltaX, deltaY);
 	}
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
 		return value.mouseScrolled(mouseX - valueOffsetX, mouseY - valueOffsetY, xAmount, yAmount);
 	}
-	
+
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		return value.keyPressed(keyCode, scanCode, modifiers);
+	public boolean keyPressed(KeyInput input) {
+		return value.keyPressed(input);
 	}
 	@Override
-	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-		return value.keyReleased(keyCode, scanCode, modifiers);
+	public boolean keyReleased(KeyInput input) {
+		return value.keyReleased(input);
 	}
 	@Override
-	public boolean charTyped(char chr, int modifiers) {
-		return value.charTyped(chr, modifiers);
+	public boolean charTyped(CharInput input) {
+		return value.charTyped(input);
 	}
 	
 	@Override

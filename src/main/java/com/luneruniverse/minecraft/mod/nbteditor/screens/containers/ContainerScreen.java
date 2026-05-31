@@ -15,6 +15,8 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.ConfigScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.factories.LocalFactoryScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
@@ -41,8 +43,8 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	private boolean navigationClicked;
 	
 	private ContainerScreen(NBTReference<L> ref) {
-		super(new ClientScreenHandler(3), TextInst.translatable("nbteditor.container.title").append(ref.getLocalNBT().getName()));
-		
+		super(new ClientScreenHandler(3), TextInst.literal("Nbt Editor >> ").append(ref.getLocalNBT().getName()));
+
 		this.unsavedTitle = TextInst.copy(title).append("*");
 		
 		this.ref = ref;
@@ -83,9 +85,9 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(Click click, boolean handled) {
 		navigationClicked = false;
-		return super.mouseClicked(mouseX, mouseY, button);
+		return super.mouseClicked(click, handled);
 	}
 	
 	@Override
@@ -127,20 +129,21 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 		});
 	}
 	
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		if (MainUtil.client.options.inventoryKey.matchesKey(keyCode, scanCode)) {
+	public boolean keyPressed(KeyInput input) {
+		int keyCode = input.key();
+		if (MainUtil.client.options.inventoryKey.matchesKey(input)) {
 			ref.showParent();
 			return true;
 		}
-		
+
 		if (focusedSlot != null && (focusedSlot.id < numSlots || focusedSlot.inventory != this.handler.getInventory())) {
 			if (keyCode != GLFW.GLFW_KEY_DELETE || !getLockedSlotsInfo().isBlocked(focusedSlot, true)) {
 				if (handleKeybind(keyCode, focusedSlot, () -> show(ref), slot -> getContainerRef(slot.getIndex())))
 					return true;
 			}
 		}
-		
-		return super.keyPressed(keyCode, scanCode, modifiers);
+
+		return super.keyPressed(input);
 	}
 	private ContainerItemReference<L> getContainerRef(int slot) {
 		ItemStack[] contents = new ItemStack[this.handler.getInventory().size()];

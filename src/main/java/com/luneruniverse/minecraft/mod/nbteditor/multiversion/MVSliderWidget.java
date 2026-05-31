@@ -8,7 +8,9 @@ import org.lwjgl.glfw.GLFW;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.widget.SliderWidget;
+import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -66,27 +68,27 @@ public class MVSliderWidget extends MVButtonWidget {
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		if (button != GLFW.GLFW_MOUSE_BUTTON_1 || !isMouseOver(mouseX, mouseY))
-			return false;
-		setValueFromMouse(mouseX);
-		return true;
+	public void onClick(Click click, boolean doubled) {
+		MouseInput buttonInfo = click.buttonInfo();
+		if (buttonInfo.button() != GLFW.GLFW_MOUSE_BUTTON_1)
+			return;
+		setValueFromMouse(click.x());
 	}
-	
+
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-		if (button != GLFW.GLFW_MOUSE_BUTTON_1)
-			return false;
-		setValueFromMouse(mouseX);
-		return true;
+	protected void onDrag(Click click, double offsetX, double offsetY) {
+		MouseInput buttonInfo = click.buttonInfo();
+		if (buttonInfo.button() != GLFW.GLFW_MOUSE_BUTTON_1)
+			return;
+		setValueFromMouse(click.x());
 	}
-	
+
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-		if (button != GLFW.GLFW_MOUSE_BUTTON_1)
-			return false;
+	public void onRelease(Click click) {
+		MouseInput buttonInfo = click.buttonInfo();
+		if (buttonInfo.button() != GLFW.GLFW_MOUSE_BUTTON_1)
+			return;
 		playDownSound(MinecraftClient.getInstance().getSoundManager());
-		return true;
 	}
 	
 }

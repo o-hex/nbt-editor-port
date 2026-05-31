@@ -48,7 +48,8 @@ public class HandItemReference implements ItemReference {
 	@Override
 	public int getBlockedSlot() {
 		if (hand == Hand.MAIN_HAND)
-			return SlotUtil.createHotbarInInv(MainUtil.client.player.getInventory().selectedSlot);
+			// 1.21.11: selectedSlot is private, use getSelectedSlot()
+			return SlotUtil.createHotbarInInv(MainUtil.client.player.getInventory().getSelectedSlot());
 		return SlotUtil.createOffHandInInv();
 	}
 	

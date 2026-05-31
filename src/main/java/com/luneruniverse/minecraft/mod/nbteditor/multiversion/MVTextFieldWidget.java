@@ -40,12 +40,34 @@ public class MVTextFieldWidget extends TextFieldWidget implements Tickable, MVEl
 	public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		try {
 			matrix = MVMatrix4f.getPositionMatrix(matrices.peek()).copy();
-			MVDrawableHelper.super_render(MVTextFieldWidget.class, this, matrices, mouseX, mouseY, delta);
 			Version.newSwitch()
-					.range("1.19.3", null, () -> {})
-					.range(null, "1.19.2", () -> {
-						if (hovered)
-							method_25352(matrices, mouseX, mouseY);
+					.range("1.21.11", null, () -> {
+						// 1.21.11: apply MatrixStack translation to DrawContext's Matrix3x2fStack
+						DrawContext context = MVDrawableHelper.getDrawContext(matrices);
+						if (context != null) {
+							org.joml.Matrix4f mat = matrices.peek().getPositionMatrix();
+							float offsetX = mat.m30();
+							float offsetY = mat.m31();
+
+							org.joml.Matrix3x2fStack contextMatrices = context.getMatrices();
+							contextMatrices.pushMatrix();
+							contextMatrices.translate(offsetX, offsetY);
+							try {
+								super.render(context, mouseX, mouseY, delta);
+							} finally {
+								contextMatrices.popMatrix();
+							}
+						}
+					})
+					.range(null, "1.21.10", () -> {
+						MVDrawableHelper.super_render(MVTextFieldWidget.class, this, matrices, mouseX, mouseY, delta);
+						Version.newSwitch()
+								.range("1.19.3", null, () -> {})
+								.range(null, "1.19.2", () -> {
+									if (hovered)
+										method_25352(matrices, mouseX, mouseY);
+								})
+								.run();
 					})
 					.run();
 		} finally {

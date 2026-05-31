@@ -1,8 +1,14 @@
 package com.luneruniverse.minecraft.mod.nbteditor.screens;
 
+import java.lang.invoke.MethodType;
+import java.util.function.Supplier;
+
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Reflection;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Version;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
@@ -11,7 +17,19 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
 public class OverlayScreen extends OverlaySupportingScreen {
-	
+
+	// 1.21.11: Screen.init() takes (int, int) and client is accessed via getInstance()
+	private static final Supplier<Reflection.FieldReference> Screen_client =
+			Reflection.getOptionalField(Screen.class, "field_22785", "Lnet/minecraft/class_310;");
+	private static final Supplier<Reflection.FieldReference> Screen_width =
+			Reflection.getOptionalField(Screen.class, "field_22789", "I");
+	private static final Supplier<Reflection.FieldReference> Screen_height =
+			Reflection.getOptionalField(Screen.class, "field_22790", "I");
+	private static final Supplier<Reflection.MethodInvoker> Screen_init_noArgs =
+			Reflection.getOptionalMethod(Screen.class, "method_25426", MethodType.methodType(void.class));
+	private static final Supplier<Reflection.MethodInvoker> Screen_init_withSize =
+			Reflection.getOptionalMethod(Screen.class, "method_25426", MethodType.methodType(void.class, int.class, int.class));
+
 	public static <T extends Drawable & Element & Selectable> T setOverlayOrScreen(T overlay, double z, boolean restoreParent) {
 		if (MainUtil.client.currentScreen instanceof OverlaySupportingScreen screen)
 			screen.setOverlay(overlay, z);
@@ -51,8 +69,21 @@ public class OverlayScreen extends OverlaySupportingScreen {
 	
 	@Override
 	protected void init() {
-		if (parent != null)
-			parent.init(client, width, height);
+		if (parent != null) {
+			Version.newSwitch()
+					.range("1.21.11", null, () -> {
+						// 1.21.11: Screen.init(int, int) is used directly
+						Screen_init_withSize.get().invoke(parent, width, height);
+					})
+					.range(null, "1.21.10", () -> {
+						// In older versions, set fields via reflection and call init()
+						Screen_client.get().set(parent, client);
+						Screen_width.get().set(parent, width);
+						Screen_height.get().set(parent, height);
+						Screen_init_noArgs.get().invoke(parent);
+					})
+					.run();
+		}
 		super.init();
 	}
 	

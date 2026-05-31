@@ -3,14 +3,17 @@ package com.luneruniverse.minecraft.mod.nbteditor.screens;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.InitializableOverlay;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
 public class OverlaySupportingScreen extends TickableSupportingScreen {
-	
+
 	public static <T extends Drawable & Element> T setOverlayStatic(T overlay, double z) {
 		return ((OverlaySupportingScreen) MainUtil.client.currentScreen).setOverlay(overlay, z);
 	}
@@ -23,15 +26,15 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 	public static <T extends Screen> T setOverlayScreenStatic(T overlay) {
 		return setOverlayScreenStatic(overlay, 0);
 	}
-	
+
 	private Element overlay; // extends Drawable & Element
 	private Screen overlayScreen;
 	private double overlayZ;
-	
+
 	protected OverlaySupportingScreen(Text title) {
 		super(title);
 	}
-	
+
 	public <T extends Drawable & Element> T setOverlay(T overlay, double z) {
 		this.overlay = overlay;
 		this.overlayScreen = null;
@@ -47,7 +50,7 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 		this.overlay = overlay;
 		this.overlayScreen = overlay;
 		this.overlayZ = z;
-		overlay.init(client, width, height);
+		overlay.init(width, height);
 		if (overlay instanceof InitializableOverlay<?> initable)
 			initable.initUnchecked(this);
 		return overlay;
@@ -55,7 +58,7 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 	public <T extends Screen> T setOverlayScreen(T overlay) {
 		return setOverlayScreen(overlay, 0);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public <T extends Drawable & Element> T getOverlay() {
 		return (T) overlay;
@@ -66,15 +69,15 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 	public double getOverlayZ() {
 		return overlayZ;
 	}
-	
+
 	@Override
 	protected void init() {
 		if (overlayScreen != null)
-			overlayScreen.init(client, width, height);
+			overlayScreen.init(width, height);
 		if (overlay instanceof InitializableOverlay<?> initable)
 			initable.initUnchecked(this);
 	}
-	
+
 	@Override
 	public final void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		int bgMouseX = (overlay == null ? mouseX : -314);
@@ -94,7 +97,7 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 	protected void renderMain(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		super.render(matrices, mouseX, mouseY, delta);
 	}
-	
+
 	@Override
 	public void tick() {
 		if (overlay != null) {
@@ -103,21 +106,21 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 		} else
 			super.tick();
 	}
-	
+
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(Click click, boolean handled) {
 		if (overlay != null)
-			return overlay.mouseClicked(mouseX, mouseY, button);
-		return super.mouseClicked(mouseX, mouseY, button);
+			return overlay.mouseClicked(click, handled);
+		return super.mouseClicked(click, handled);
 	}
-	
+
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+	public boolean mouseReleased(Click click) {
 		if (overlay != null)
-			return overlay.mouseReleased(mouseX, mouseY, button);
-		return super.mouseReleased(mouseX, mouseY, button);
+			return overlay.mouseReleased(click);
+		return super.mouseReleased(click);
 	}
-	
+
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
 		if (overlay != null)
@@ -125,40 +128,40 @@ public class OverlaySupportingScreen extends TickableSupportingScreen {
 		else
 			super.mouseMoved(mouseX, mouseY);
 	}
-	
+
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
 		if (overlay != null)
-			return overlay.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
-		return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+			return overlay.mouseDragged(click, deltaX, deltaY);
+		return super.mouseDragged(click, deltaX, deltaY);
 	}
-	
+
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
 		if (overlay != null)
 			return overlay.mouseScrolled(mouseX, mouseY, xAmount, yAmount);
 		return super.mouseScrolled(mouseX, mouseY, xAmount, yAmount);
 	}
-	
+
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyInput input) {
 		if (overlay != null)
-			return overlay.keyPressed(keyCode, scanCode, modifiers);
-		return super.keyPressed(keyCode, scanCode, modifiers);
+			return overlay.keyPressed(input);
+		return super.keyPressed(input);
 	}
-	
+
 	@Override
-	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+	public boolean keyReleased(KeyInput input) {
 		if (overlay != null)
-			return overlay.keyReleased(keyCode, scanCode, modifiers);
-		return super.keyReleased(keyCode, scanCode, modifiers);
+			return overlay.keyReleased(input);
+		return super.keyReleased(input);
 	}
-	
+
 	@Override
-	public boolean charTyped(char chr, int modifiers) {
+	public boolean charTyped(CharInput input) {
 		if (overlay != null)
-			return overlay.charTyped(chr, modifiers);
-		return super.charTyped(chr, modifiers);
+			return overlay.charTyped(input);
+		return super.charTyped(input);
 	}
-	
+
 }

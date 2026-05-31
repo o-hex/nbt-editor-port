@@ -15,6 +15,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
@@ -72,7 +73,7 @@ public class InputOverlay<T> extends GroupWidget implements InitializableOverlay
 	@Override
 	public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		ok.active = input.isValid();
-		
+
 		matrices.push();
 		matrices.translate(0.0, 0.0, 500.0);
 		MainUtil.client.currentScreen.renderBackground(matrices);
@@ -82,22 +83,24 @@ public class InputOverlay<T> extends GroupWidget implements InitializableOverlay
 		}
 		super.render(matrices, mouseX, mouseY, delta);
 		MainUtil.renderLogo(matrices);
+		// Render deferred suggestions on top of everything else (for 1.21.11+)
+		SuggestingTextFieldWidget.renderDeferredSuggestions();
 		matrices.pop();
 	}
 	
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+	public boolean keyPressed(KeyInput input) {
+		if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 			close.run();
 			return true;
 		}
-		if (keyCode == GLFW.GLFW_KEY_ENTER && ok.active) {
+		if (input.key() == GLFW.GLFW_KEY_ENTER && ok.active) {
 			close.run();
-			valueConsumer.accept(input.getValue());
+			valueConsumer.accept(this.input.getValue());
 			return true;
 		}
-		
-		return super.keyPressed(keyCode, scanCode, modifiers);
+
+		return super.keyPressed(input);
 	}
 	
 }

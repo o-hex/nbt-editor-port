@@ -108,7 +108,7 @@ public class SignboardScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		}
 		
 		if (NEW_FEATURES)
-			return nbt.getCompound(back ? "back_text" : "front_text");
+			return nbt.getCompound(back ? "back_text" : "front_text").orElse(new NbtCompound());
 		return nbt;
 	}
 	private void setSideNbt(NbtCompound sideNbt) {
@@ -157,7 +157,7 @@ public class SignboardScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			nbt = ItemTagReferences.BLOCK_ENTITY_DATA.get(localItem.getEditableItem());
 		else
 			nbt = localNBT.getNBT();
-		return nbt != null && nbt.getBoolean("is_waxed");
+		return nbt != null && nbt.getBoolean("is_waxed").orElse(false);
 	}
 	
 	private void setGlowing(boolean glowing) {
@@ -169,16 +169,31 @@ public class SignboardScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 	}
 	
 	private void setColor(DyeColor color) {
-		modifySideNbt(nbt -> SignSideTagReferences.COLOR.set(nbt, color.getName()));
+		// 1.21.11: DyeColor.getName() removed, use asString()
+		modifySideNbt(nbt -> SignSideTagReferences.COLOR.set(nbt, color.asString()));
 		checkSave();
 	}
 	private DyeColor getColor() {
-		return DyeColor.byName(SignSideTagReferences.COLOR.get(getSideNbt()), DyeColor.BLACK);
+		// 1.21.11: DyeColor.byName() removed, use valueOf with uppercase
+		String colorName = SignSideTagReferences.COLOR.get(getSideNbt());
+		try {
+			return DyeColor.valueOf(colorName.toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			return DyeColor.BLACK;
+		}
 	}
 	
 	private void setLines(List<Text> lines) {
-		modifySideNbt(nbt -> SignSideTagReferences.TEXT.set(nbt, lines.stream()
-				.map(this::fixClickEvent).map(line -> NEW_FEATURES ? fixEditable(line) : line).toList()));
+		// Signs require exactly 4 lines - pad if necessary
+		List<Text> paddedLines = new java.util.ArrayList<>(lines.stream()
+				.map(this::fixClickEvent).map(line -> NEW_FEATURES ? fixEditable(line) : line).toList());
+		while (paddedLines.size() < 4)
+			paddedLines.add(TextInst.of(""));
+		// Trim to 4 lines if there are more
+		if (paddedLines.size() > 4)
+			paddedLines = paddedLines.subList(0, 4);
+		List<Text> finalLines = paddedLines;
+		modifySideNbt(nbt -> SignSideTagReferences.TEXT.set(nbt, finalLines));
 		checkSave();
 	}
 	private List<Text> getLines() {
@@ -250,7 +265,8 @@ public class SignboardScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 				colors.setOpen(false);
 				glowingBtn.get().setMessage(TextInst.translatable("nbteditor.signboard.glowing.enabled")
 						.styled(style -> style.withColor(getRenderedColor(getColor()))));
-			}, new MVTooltip(TextInst.of(color.getName())));
+			// 1.21.11: DyeColor.getName() removed, use asString()
+		}, new MVTooltip(TextInst.of(color.asString())));
 		}
 		colors.build();
 		
@@ -258,7 +274,8 @@ public class SignboardScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 				TextInst.translatable("nbteditor.signboard.glowing." + (isGlowing() ? "enabled" : "disabled"))
 				.styled(style -> style.withColor(getRenderedColor(getColor()))), btn -> {
 			boolean prevGlowing = isGlowing();
-			if (prevGlowing && hasShiftDown()) {
+			// 1.21.11: Screen.hasShiftDown() removed
+			if (prevGlowing && MVMisc.hasShiftDown()) {
 				colors.setOpen(true);
 				return;
 			}

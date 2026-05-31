@@ -31,7 +31,7 @@ public abstract class ClientConnectionMixin {
 			if (packet instanceof ClickSlotC2SPacket slotPacket) {
 				info.cancel();
 				NBTEditor.LOGGER.warn("Tried to send a slot click packet while on a ClientHandledScreen: slot=" +
-						slotPacket.getSlot() + ", button=" + slotPacket.getButton() + ", action=" + slotPacket.getActionType());
+						slotPacket.slot() + ", button=" + slotPacket.button() + ", action=" + slotPacket.actionType());
 			}
 		}
 	}

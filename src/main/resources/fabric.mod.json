@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "nbteditor",
-  "version": "2.0.3",
+  "version": "${version}",
 
   "name": "NBT Editor",
   "description": "Lets you edit items, blocks, and entities ingame, store items in a client side chest, open containers in your inventory, and more!",
   "authors": [
-    "mega12345mega"
+    "mega12345mega",
+    "Nebulajinxed"
   ],
   "contact": {
     "homepage": "https://www.curseforge.com/minecraft/mc-mods/nbt-editor",
@@ -39,10 +40,10 @@
   "accessWidener": "nbteditor.accesswidener",
 
   "depends": {
-    "fabricloader": ">=0.16.0",
+    "fabricloader": ">=0.19.0",
     "fabric": "*",
-    "minecraft": ">=1.17-",
-    "java": ">=16"
+    "minecraft": "1.21.11",
+    "java": ">=21"
   },
   "suggests": {
     "nbt_ac": ">=1.1"
@@ -53,7 +54,7 @@
       "links": {
       	"modmenu.discord": "https://discord.gg/PzeYTbEZjn",
       	"modmenu.wiki": "https://github.com/mega12345mega/NBT-Editor/wiki",
-      	"modmenu.buymeacoffee": "https://buymeacoffee.com/mega12345mega"
+      	"Ko-Fi": "https://ko-fi.com/nebulajinxed"
       }
     },
     "loom:injected_interfaces": {

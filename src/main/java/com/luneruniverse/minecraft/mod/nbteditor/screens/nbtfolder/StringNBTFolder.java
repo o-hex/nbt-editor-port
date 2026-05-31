@@ -85,7 +85,8 @@ public class StringNBTFolder implements NBTFolder<NbtString> {
 	private <R> R exec(Function<NBTFolder<?>, R> executor, R defaultReturnValue, boolean save) {
 		NbtElement parsedNbt;
 		try {
-			parsedNbt = MixinLink.parseSpecialElement(new StringReader(getNBT().asString()));
+			// 1.21.11: asString() returns Optional<String>
+			parsedNbt = MixinLink.parseSpecialElement(new StringReader(getNBT().asString().orElse("")));
 		} catch (CommandSyntaxException e) {
 			return defaultReturnValue;
 		}
@@ -99,6 +100,7 @@ public class StringNBTFolder implements NBTFolder<NbtString> {
 		
 		R output = executor.apply(folder);
 		if (save)
+			// Use apply() method to convert element to string
 			setNBT(NbtString.of(new StringJsonWriterQuoted().apply(folder.getNBT())));
 		return output;
 	}

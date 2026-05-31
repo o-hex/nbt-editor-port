@@ -28,7 +28,7 @@ public class ItemTagContainerIO implements ItemContainerIO {
 		
 		if (tag == null || nbtIO.getDefaultEntityId() == null)
 			return nbt;
-		return nbt.getCompound(tag);
+		return nbt.getCompoundOrEmpty(tag);
 	}
 	private void setNBT(ItemStack item, NbtCompound nbt) {
 		String defaultEntityId = nbtIO.getDefaultEntityId();

@@ -48,15 +48,15 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 		addFactory(key, ref -> true, screen, clazz);
 	}
 	static {
-		addFactory("nbteditor", ref -> new NBTEditorScreen<>(ref));
+		addFactory("nbteditor", NBTEditorScreen::new);
 		BASIC_FACTORIES.add(new LocalFactoryReference(TextInst.translatable("nbteditor.container"),
-				OpenCommand.CONTAINER_FILTER, ref -> ContainerScreen.show(ref)));
+				OpenCommand.CONTAINER_FILTER, ContainerScreen::show));
 		addFactory("nbteditor.book", ref -> ref.getItem().getItem() == Items.WRITTEN_BOOK, BookScreen::new, ItemReference.class);
-		addFactory("nbteditor.display", ref -> new DisplayScreen<>(ref));
-		addFactory("nbteditor.signboard", SignboardCommand.SIGNBOARD_FILTER, ref -> new SignboardScreen<>(ref));
+		addFactory("nbteditor.display", DisplayScreen::new);
+		addFactory("nbteditor.signboard", SignboardCommand.SIGNBOARD_FILTER, SignboardScreen::new);
 		addFactory("nbteditor.enchantments", EnchantmentsScreen::new, ItemReference.class);
-		addFactory("nbteditor.attributes", AttributesCommand.ATTRIBUTES_FILTER, ref -> new AttributesScreen<>(ref));
-		addFactory("nbteditor.block_states", BlockStatesCommand.BLOCK_FILTER, ref -> new BlockStatesScreen<>(ref));
+		addFactory("nbteditor.attributes", AttributesCommand.ATTRIBUTES_FILTER, AttributesScreen::new);
+		addFactory("nbteditor.block_states", BlockStatesCommand.BLOCK_FILTER, BlockStatesScreen::new);
 	}
 	
 	private final ConfigCategory config;

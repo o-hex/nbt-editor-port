@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.lwjgl.glfw.GLFW;
 
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVTooltip;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.ConfigScreen;
@@ -16,7 +17,10 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.InputOverlay;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.StringInput;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -171,7 +175,10 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 		
 		
 		@Override
-		public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		public boolean mouseClicked(Click click, boolean handled) {
+			double mouseX = click.x();
+			double mouseY = click.y();
+			int button = click.button();
 			if (contextMenuOpen) {
 				if (mouseX >= contextMenuX && mouseX <= contextMenuX + 50 && mouseY >= contextMenuY && mouseY <= contextMenuY + LIST_CONTEXT_MENU_HEIGHT) {
 					if (mouseX > contextMenuX && mouseX < contextMenuX + 50) {
@@ -205,7 +212,8 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 												});
 									}
 									case DUPLICATE -> {
-										if (Screen.hasShiftDown()) {
+										// 1.21.11: Screen.hasShiftDown() removed
+										if (MVMisc.hasShiftDown()) {
 											InputOverlay.show(
 													TextInst.translatable("nbteditor.configurable.list.duplicate"),
 													StringInput.builder()
@@ -238,7 +246,7 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 				} else
 					contextMenuOpen = false;
 			}
-			
+
 			int height = getSpacingHeight();
 			if (mouseX >= -PADDING * 2 && mouseX <= -PADDING && mouseY >= 0 && mouseY <= height) { // Click on the bar
 				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -247,7 +255,7 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 							ConfigListEntry above = parent.getListEntry(index - 1);
 							above.setIndex(index);
 							parent.setListEntry(index, above);
-							
+
 							setIndex(index - 1);
 							parent.setListEntry(index, this);
 							parent.onChanged.forEach(listener -> listener.onValueChanged(null));
@@ -258,7 +266,7 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 							ConfigListEntry below = parent.getListEntry(index + 1);
 							below.setIndex(index);
 							parent.setListEntry(index, below);
-							
+
 							setIndex(index + 1);
 							parent.setListEntry(index, this);
 							parent.onChanged.forEach(listener -> listener.onValueChanged(null));
@@ -277,37 +285,37 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 					return true;
 				}
 			}
-			
-			return value.mouseClicked(mouseX - indexTextOffset, mouseY, button);
+
+			return value.mouseClicked(new Click(mouseX - indexTextOffset, mouseY, click.buttonInfo()), handled);
 		}
 		@Override
-		public boolean mouseReleased(double mouseX, double mouseY, int button) {
-			return value.mouseReleased(mouseX - indexTextOffset, mouseY, button);
+		public boolean mouseReleased(Click click) {
+			return value.mouseReleased(new Click(click.x() - indexTextOffset, click.y(), click.buttonInfo()));
 		}
 		@Override
 		public void mouseMoved(double mouseX, double mouseY) {
 			value.mouseMoved(mouseX - indexTextOffset, mouseY);
 		}
 		@Override
-		public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-			return value.mouseDragged(mouseX - indexTextOffset, mouseY, button, deltaX, deltaY);
+		public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+			return value.mouseDragged(new Click(click.x() - indexTextOffset, click.y(), click.buttonInfo()), deltaX, deltaY);
 		}
 		@Override
 		public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
 			return value.mouseScrolled(mouseX - indexTextOffset, mouseY, xAmount, yAmount);
 		}
-		
+
 		@Override
-		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-			return value.keyPressed(keyCode, scanCode, modifiers);
+		public boolean keyPressed(KeyInput input) {
+			return value.keyPressed(input);
 		}
 		@Override
-		public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-			return value.keyReleased(keyCode, scanCode, modifiers);
+		public boolean keyReleased(KeyInput input) {
+			return value.keyReleased(input);
 		}
 		@Override
-		public boolean charTyped(char chr, int modifiers) {
-			return value.charTyped(chr, modifiers);
+		public boolean charTyped(CharInput input) {
+			return value.charTyped(input);
 		}
 		
 		@Override

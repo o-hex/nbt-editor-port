@@ -27,8 +27,9 @@ public class ClientPlayNetworkHandlerMixin {
 	private void onInventory(InventoryS2CPacket packet, CallbackInfo info) {
 		if (!MainUtil.client.isOnThread() || updatingClientInventory)
 			return;
-		
-		if (packet.getSyncId() == ClientScreenHandler.SYNC_ID) {
+
+		// 1.21.11: InventoryS2CPacket uses syncId() instead of getSyncId()
+		if (packet.syncId() == ClientScreenHandler.SYNC_ID) {
 			NBTEditor.LOGGER.warn("Ignoring an inventory packet with a ClientHandledScreen sync id!");
 			info.cancel();
 			return;

@@ -2,13 +2,12 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.luneruniverse.minecraft.mod.nbteditor.multiversion.networking.mixin",
-  "compatibilityLevel": "JAVA_16",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "nbteditor-refmap.json",
   "plugin": "com.luneruniverse.minecraft.mod.nbteditor.multiversion.networking.mixin.toggled.NetworkingMixinPlugin",
   "mixins": [
-    "ClientConnectionMixin"
   ],
   "client": [
-    "ClientPlayNetworkHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

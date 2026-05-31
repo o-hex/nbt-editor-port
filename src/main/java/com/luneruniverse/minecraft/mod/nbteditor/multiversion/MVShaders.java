@@ -7,21 +7,16 @@ import com.google.common.collect.ImmutableMap;
 
 import net.minecraft.client.gl.Defines;
 import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKey;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderPhase;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormatElement;
-import net.minecraft.client.render.VertexFormats;
 
 public class MVShaders {
-	
-	public static record MVShaderProgramKey(String name, VertexFormat vertexFormat, Object mcKey) {
-		public MVShaderProgramKey(String name, VertexFormat vertexFormat) {
-			this(name, vertexFormat, Version.newSwitch()
-					.range("1.21.2", null, () -> new ShaderProgramKey(IdentifierInst.of("minecraft", "core/" + name), vertexFormat, Defines.EMPTY))
-					.range(null, "1.21.1", () -> null)
-					.get());
+
+	// Shader system was completely redesigned in 1.21.11
+	// These are stubs that provide minimal functionality for compilation
+
+	public static record MVShaderProgramKey(String name, Object vertexFormat, Object mcKey) {
+		public MVShaderProgramKey(String name, Object vertexFormat) {
+			this(name, vertexFormat, null);
 		}
 	}
 	public static class MVShaderProgram {
@@ -32,38 +27,26 @@ public class MVShaders {
 		}
 	}
 	public static record MVShaderAndLayer(MVShaderProgram shader, RenderLayer layer) {}
-	
-	private static VertexFormatElement getElement(String oldElement, Supplier<VertexFormatElement> newElement) {
-		return Version.<VertexFormatElement>newSwitch()
-				.range("1.21.0", null, newElement)
-				.range(null, "1.20.6", () -> Reflection.getField(VertexFormats.class, oldElement, "Lnet/minecraft/class_296;").get(null))
-				.get();
+
+	// These elements are stubbed for 1.21.11
+	public static final Object POSITION_ELEMENT = null;
+	public static final Object TEXTURE_ELEMENT = null;
+	public static final Object LIGHT_ELEMENT = null;
+
+	public static Object createFormat(Consumer<ImmutableMap.Builder<String, Object>> builderConsumer) {
+		// Stubbed for 1.21.11 - returns null
+		return null;
 	}
-	
-	public static final VertexFormatElement POSITION_ELEMENT = getElement("field_1587", () -> VertexFormatElement.POSITION);
-	public static final VertexFormatElement TEXTURE_ELEMENT = getElement("field_1591", () -> VertexFormatElement.UV_0);
-	public static final VertexFormatElement LIGHT_ELEMENT = getElement("field_20886", () -> VertexFormatElement.UV_2);
-	
-	public static VertexFormat createFormat(Consumer<ImmutableMap.Builder<String, VertexFormatElement>> builderConsumer) {
-		ImmutableMap.Builder<String, VertexFormatElement> mapBuilder = ImmutableMap.builder();
-		builderConsumer.accept(mapBuilder);
-		ImmutableMap<String, VertexFormatElement> map = mapBuilder.build();
-		
-		return Version.<VertexFormat>newSwitch()
-				.range("1.21.0", null, () -> {
-					VertexFormat.Builder vertexBuilder = VertexFormat.builder();
-					map.forEach(vertexBuilder::add);
-					return vertexBuilder.build();
-				})
-				.range(null, "1.20.6", () -> Reflection.newInstance(VertexFormat.class, new Class<?>[] {ImmutableMap.class}, map))
-				.get();
+
+	public static Object newRenderPhaseShaderProgram(MVShaderProgram shader) {
+		// Stubbed for 1.21.11 - shader rendering is not available
+		return null;
 	}
-	
-	public static RenderPhase.ShaderProgram newRenderPhaseShaderProgram(MVShaderProgram shader) {
-		return Version.<RenderPhase.ShaderProgram>newSwitch()
-				.range("1.21.2", null, () -> new RenderPhase.ShaderProgram((ShaderProgramKey) shader.key.mcKey()))
-				.range(null, "1.21.1", () -> Reflection.newInstance(RenderPhase.ShaderProgram.class, new Class<?>[] {Supplier.class}, (Supplier<ShaderProgram>) () -> shader.shader))
-				.get();
+
+	public static boolean areShadersAvailable() {
+		// 1.21.11: shader pipeline redesigned
+		// Custom shaders would need to be reimplemented
+		return false;
 	}
-	
+
 }

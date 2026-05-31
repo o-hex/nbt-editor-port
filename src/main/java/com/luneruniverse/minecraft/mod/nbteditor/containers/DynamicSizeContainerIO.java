@@ -26,12 +26,12 @@ public class DynamicSizeContainerIO implements NonItemNBTContainerIO {
 	
 	@Override
 	public boolean isNBTReadable(NbtCompound nbt, SourceContainerType source) {
-		return nbt.getList(key, NbtElement.COMPOUND_TYPE).size() <= maxSize;
+		return nbt.getListOrEmpty(key).size() <= maxSize;
 	}
-	
+
 	@Override
 	public ItemStack[] readNBT(NbtCompound container, SourceContainerType source) {
-		return container.getList(key, NbtElement.COMPOUND_TYPE).stream().limit(maxSize)
+		return container.getListOrEmpty(key).stream().limit(maxSize)
 				.map(item -> NBTManagers.ITEM.deserialize((NbtCompound) item, true)).toArray(ItemStack[]::new);
 	}
 	

@@ -1,7 +1,9 @@
 package com.luneruniverse.minecraft.mod.nbteditor.screens.widgets;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 
 public class TranslatedGroupWidget extends GroupWidget {
@@ -59,32 +61,30 @@ public class TranslatedGroupWidget extends GroupWidget {
 	protected void renderPost(MatrixStack matrices, int mouseX, int mouseY, float delta) {}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		mouseX -= x;
-		mouseY -= y;
-		return mouseClickedPre(mouseX, mouseY, button) ||
-				super.mouseClicked(mouseX, mouseY, button) ||
-				mouseClickedPost(mouseX, mouseY, button);
+	public boolean mouseClicked(Click click, boolean handled) {
+		Click translatedClick = new Click(click.x() - x, click.y() - y, click.buttonInfo());
+		return mouseClickedPre(translatedClick, handled) ||
+				super.mouseClicked(translatedClick, handled) ||
+				mouseClickedPost(translatedClick, handled);
 	}
-	protected boolean mouseClickedPre(double mouseX, double mouseY, int button) {
+	protected boolean mouseClickedPre(Click click, boolean handled) {
 		return false;
 	}
-	protected boolean mouseClickedPost(double mouseX, double mouseY, int button) {
+	protected boolean mouseClickedPost(Click click, boolean handled) {
 		return false;
 	}
 	
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-		mouseX -= x;
-		mouseY -= y;
-		return mouseReleasedPre(mouseX, mouseY, button) ||
-				super.mouseReleased(mouseX, mouseY, button) ||
-				mouseReleasedPost(mouseX, mouseY, button);
+	public boolean mouseReleased(Click click) {
+		Click translatedClick = new Click(click.x() - x, click.y() - y, click.buttonInfo());
+		return mouseReleasedPre(translatedClick) ||
+				super.mouseReleased(translatedClick) ||
+				mouseReleasedPost(translatedClick);
 	}
-	protected boolean mouseReleasedPre(double mouseX, double mouseY, int button) {
+	protected boolean mouseReleasedPre(Click click) {
 		return false;
 	}
-	protected boolean mouseReleasedPost(double mouseX, double mouseY, int button) {
+	protected boolean mouseReleasedPost(Click click) {
 		return false;
 	}
 	
@@ -100,17 +100,16 @@ public class TranslatedGroupWidget extends GroupWidget {
 	protected void mouseMovedPost(double mouseX, double mouseY) {}
 	
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-		mouseX -= x;
-		mouseY -= y;
-		return mouseDraggedPre(mouseX, mouseY, button, deltaX, deltaY) ||
-				super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY) ||
-				mouseDraggedPost(mouseX, mouseY, button, deltaX, deltaY);
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+		Click translatedClick = new Click(click.x() - x, click.y() - y, click.buttonInfo());
+		return mouseDraggedPre(translatedClick, deltaX, deltaY) ||
+				super.mouseDragged(translatedClick, deltaX, deltaY) ||
+				mouseDraggedPost(translatedClick, deltaX, deltaY);
 	}
-	protected boolean mouseDraggedPre(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+	protected boolean mouseDraggedPre(Click click, double deltaX, double deltaY) {
 		return false;
 	}
-	protected boolean mouseDraggedPost(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+	protected boolean mouseDraggedPost(Click click, double deltaX, double deltaY) {
 		return false;
 	}
 	

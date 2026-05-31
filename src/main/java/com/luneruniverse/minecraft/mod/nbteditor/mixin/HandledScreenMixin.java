@@ -12,6 +12,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.containers.ClientHandle
 
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
@@ -32,12 +33,13 @@ public class HandledScreenMixin {
 		if (!cursor.isEmpty())
 			GetLostItemCommand.addToHistory(cursor);
 	}
-	
-	@Inject(method = "keyPressed", at = @At(value = "HEAD"), cancellable = true)
-	private void keyPressed(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> info) {
+
+	// 1.21.11: keyPressed(KeyInput) instead of keyPressed(int, int, int)
+	@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At(value = "HEAD"), cancellable = true)
+	private void keyPressed(KeyInput keyInput, CallbackInfoReturnable<Boolean> info) {
 		HandledScreen<?> source = (HandledScreen<?>) (Object) this;
 		if (source instanceof CreativeInventoryScreen || source instanceof ClientHandledScreen)
 			return;
-		MixinLink.keyPressed(source, keyCode, scanCode, modifiers, info);
+		MixinLink.keyPressed(source, keyInput.key(), keyInput.scancode(), keyInput.modifiers(), info);
 	}
 }

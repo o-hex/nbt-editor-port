@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
-import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IdentifierInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.ItemReference;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
@@ -15,17 +14,19 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Style;
-import net.minecraft.util.InvalidIdentifierException;
 
 public record FancyTextStyleOptionNode(StyleOption option, String value, List<FancyTextNode> contents) implements FancyTextNode {
 	
 	@Override
 	public Style modifyStyle(Style style) {
 		return switch (option) {
-			case OPEN_URL, RUN_COMMAND, SUGGEST_COMMAND, CHANGE_PAGE, COPY_TO_CLIPBOARD -> style.withClickEvent(
-					new ClickEvent(ClickEvent.Action.valueOf(option.name()), value == null ? "" : value));
+			case OPEN_URL -> style.withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create(value == null ? "" : value)));
+			case RUN_COMMAND -> style.withClickEvent(new ClickEvent.RunCommand(value == null ? "" : value));
+			case SUGGEST_COMMAND -> style.withClickEvent(new ClickEvent.SuggestCommand(value == null ? "" : value));
+			case CHANGE_PAGE -> style.withClickEvent(new ClickEvent.ChangePage(value == null ? 1 : Integer.parseInt(value)));
+			case COPY_TO_CLIPBOARD -> style.withClickEvent(new ClickEvent.CopyToClipboard(value == null ? "" : value));
 			case SHOW_TEXT -> style.withHoverEvent(
-					new HoverEvent(HoverEvent.Action.SHOW_TEXT, value == null ? TextInst.of("") : FancyText.parse(value)));
+					new HoverEvent.ShowText(value == null ? TextInst.of("") : FancyText.parse(value)));
 			case SHOW_ITEM -> {
 				ItemStack item;
 				try {
@@ -37,7 +38,7 @@ public record FancyTextStyleOptionNode(StyleOption option, String value, List<Fa
 						item = ItemStack.EMPTY;
 					}
 				}
-				yield style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverEvent.ItemStackContent(item)));
+				yield style.withHoverEvent(new HoverEvent.ShowItem(item));
 			}
 			case SHOW_ENTITY -> {
 				Entity entity;
@@ -57,17 +58,13 @@ public record FancyTextStyleOptionNode(StyleOption option, String value, List<Fa
 					else
 						entity = MainUtil.client.player;
 				}
-				yield style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ENTITY,
+				// 1.21.11: ShowEntity takes EntityContent
+				yield style.withHoverEvent(new HoverEvent.ShowEntity(
 						new HoverEvent.EntityContent(entity.getType(), entity.getUuid(), entity.getName())));
 			}
 			case INSERTION -> style.withInsertion(value);
-			case FONT -> {
-				try {
-					yield style.withFont(IdentifierInst.of(value));
-				} catch (InvalidIdentifierException e) {
-					yield style.withFont(Style.DEFAULT_FONT_ID);
-				}
-			}
+			// 1.21.11: withFont() takes StyleSpriteSource, font disabled
+			case FONT -> style;
 		};
 	}
 	

@@ -15,6 +15,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.nbt.AbstractNbtList;
 import net.minecraft.nbt.NbtByte;
@@ -42,13 +43,13 @@ public class NBTValue extends List2D.List2DValue {
 	private final NBTEditorScreen<?> screen;
 	private final String key;
 	private NbtElement value;
-	private AbstractNbtList<?> parentList;
+	private AbstractNbtList parentList;
 	
 	private boolean selected;
 	private boolean unsafe;
 	private boolean invalidComponent;
 	
-	public NBTValue(NBTEditorScreen<?> screen, String key, NbtElement value, AbstractNbtList<?> parentList) {
+	public NBTValue(NBTEditorScreen<?> screen, String key, NbtElement value, AbstractNbtList parentList) {
 		this.screen = screen;
 		this.key = key;
 		this.value = value;
@@ -75,8 +76,7 @@ public class NBTValue extends List2D.List2DValue {
 			icon = FLOAT;
 		else if (value.getType() == NbtElement.DOUBLE_TYPE)
 			icon = DOUBLE;
-		else if (value.getType() == NbtElement.NUMBER_TYPE)
-			icon = NUMBER;
+		// NbtElement.NUMBER_TYPE removed in 1.21.11
 		else if (value.getType() == NbtElement.STRING_TYPE)
 			icon = STRING;
 		else if (value.getType() == NbtElement.LIST_TYPE)
@@ -94,7 +94,8 @@ public class NBTValue extends List2D.List2DValue {
 		
 		int color = -1;
 		String tooltip = null;
-		if (unsafe && selected || parentList != null && parentList.getHeldType() != value.getType()) {
+		// AbstractNbtList.getHeldType() removed in 1.21.11 - only check unsafe flag now
+		if (unsafe && selected) {
 			color = 0xFFFFAA33;
 			tooltip = "nbteditor.nbt.marker.unsafe";
 		} else if (invalidComponent) {
@@ -115,17 +116,22 @@ public class NBTValue extends List2D.List2DValue {
 		
 		if (key == null)
 			return;
-		
-		matrices.push();
-		matrices.scale((float) ConfigScreen.getKeyTextSize(), (float) ConfigScreen.getKeyTextSize(), 0);
-		double scale = 1 / ConfigScreen.getKeyTextSize();
-		MainUtil.drawWrappingString(matrices, textRenderer, key, (int) (16 * scale), (int) (24 * scale), (int) (32 * scale), -1, true, true);
-		matrices.pop();
+
+		// Strip "minecraft:" prefix from component names for cleaner display
+		String displayKey = key;
+		if (displayKey.startsWith("minecraft:"))
+			displayKey = displayKey.substring("minecraft:".length());
+
+		// Use scaled text rendering - works properly for both 1.21.11+ and older versions
+		float scale = (float) ConfigScreen.getKeyTextSize();
+		MainUtil.drawScaledWrappingString(matrices, textRenderer, displayKey, 16, 24, 32, -1, true, true, scale);
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		if (isHovering((int) mouseX, (int) mouseY)) {
+	public boolean mouseClicked(Click click, boolean handled) {
+		int mouseX = (int) click.x();
+		int mouseY = (int) click.y();
+		if (isHovering(mouseX, mouseY)) {
 			if (key == null) {
 				screen.selectNbt(null, true);
 				return true;

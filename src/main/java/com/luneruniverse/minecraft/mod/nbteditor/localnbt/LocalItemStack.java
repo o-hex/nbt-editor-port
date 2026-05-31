@@ -113,6 +113,10 @@ public class LocalItemStack extends LocalItem {
 	public void renderIcon(MatrixStack matrices, int x, int y, float tickDelta) {
 		MVDrawableHelper.renderItem(matrices, 200.0F, true, item, x, y);
 	}
+	@Override
+	public void renderIconScaled(MatrixStack matrices, int x, int y, float tickDelta, float scale) {
+		MVDrawableHelper.renderItemScaled(matrices, 200.0F, true, item, x, y, scale);
+	}
 	
 	@Override
 	public Optional<ItemStack> toItem() {

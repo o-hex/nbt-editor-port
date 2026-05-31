@@ -2,10 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.luneruniverse.minecraft.mod.nbteditor.mixin",
-  "compatibilityLevel": "JAVA_16",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "nbteditor-refmap.json",
   "plugin": "com.luneruniverse.minecraft.mod.nbteditor.mixin.toggled.NBTEditorMixinPlugin",
   "mixins": [
-    "ServerPlayNetworkHandlerMixin",
     "ServerPlayerEntityMixin",
     "ShulkerBoxSlotMixin",
     "ShulkerBoxScreenHandlerMixin",
@@ -19,8 +19,6 @@
   "client": [
     "ChatScreenMixin",
     "ChatScreenAccessor",
-    "ClientConnectionMixin",
-    "ClientPlayNetworkHandlerMixin",
     "StringNbtWriterAccessor",
     "CreativeInventoryScreenMixin",
     "ItemStackMixin",

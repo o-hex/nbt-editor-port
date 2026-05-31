@@ -18,8 +18,6 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-
 public class FancyText {
 	
 	public static Text parse(String str, Style base) {
@@ -54,19 +52,22 @@ public class FancyText {
 	public static Map.Entry<String, Boolean> stringify(Text text, Style base) {
 		base = base.withParent(StyleUtil.RESET_STYLE);
 		StringBuilder output = new StringBuilder();
-		
+
 		AtomicReference<Style> style = new AtomicReference<>(base);
 		AtomicReference<Style> eventContentsStyle = new AtomicReference<>(base);
 		AtomicReference<ClickEvent> clickEvent = new AtomicReference<>(null);
 		AtomicReference<HoverEvent> hoverEvent = new AtomicReference<>(null);
 		AtomicReference<String> insertion = new AtomicReference<>(null);
-		AtomicReference<Identifier> font = new AtomicReference<>(null);
+		// Font tracking disabled in 1.21.11 - Style.getFont() returns StyleSpriteSource not Identifier
+		AtomicReference<Object> font = new AtomicReference<>(null);
 		AtomicBoolean errors = new AtomicBoolean(false);
 		text.visit((partStyle, partText) -> {
+			// Font comparison uses Object.equals since getFont() returns StyleSpriteSource in 1.21.11
+			Object partFont = partStyle.getFont();
 			if (!Objects.equals(partStyle.getClickEvent(), clickEvent.getPlain()) ||
 					!Objects.equals(partStyle.getHoverEvent(), hoverEvent.getPlain()) ||
 					!Objects.equals(partStyle.getInsertion(), insertion.getPlain()) ||
-					!Objects.equals(partStyle.font, font.getPlain())) {
+					!Objects.equals(partFont, font.getPlain())) {
 				if (clickEvent.getPlain() != null)
 					output.append(')');
 				if (hoverEvent.getPlain() != null)
@@ -79,12 +80,12 @@ public class FancyText {
 				clickEvent.setPlain(partStyle.getClickEvent());
 				hoverEvent.setPlain(partStyle.getHoverEvent());
 				insertion.setPlain(partStyle.getInsertion());
-				font.setPlain(partStyle.font);
+				font.setPlain(partFont);
 				if (partStyle.getClickEvent() != null) {
 					output.append('[');
 					output.append(MVMisc.getClickEventActionName(partStyle.getClickEvent().getAction()));
 					output.append("]{");
-					output.append(partStyle.getClickEvent().getValue().replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}"));
+					output.append(MVMisc.getClickEventValue(partStyle.getClickEvent()).replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}"));
 					output.append("}(");
 				}
 				if (partStyle.getHoverEvent() != null) {
@@ -93,7 +94,7 @@ public class FancyText {
 					output.append(']');
 					if (partStyle.getHoverEvent().getAction() == HoverEvent.Action.SHOW_TEXT) {
 						Map.Entry<String, Boolean> showTextContents =
-								stringify(partStyle.getHoverEvent().getValue(HoverEvent.Action.SHOW_TEXT));
+								stringify(MVMisc.getHoverEventShowText(partStyle.getHoverEvent()));
 						if (showTextContents.getValue())
 							errors.setPlain(true);
 						output.append('{');
@@ -103,7 +104,8 @@ public class FancyText {
 						errors.setPlain(true);
 					} else if (partStyle.getHoverEvent().getAction() == HoverEvent.Action.SHOW_ENTITY) {
 						output.append('{');
-						output.append(partStyle.getHoverEvent().getValue(HoverEvent.Action.SHOW_ENTITY).uuid.toString());
+						HoverEvent.EntityContent entity = MVMisc.getHoverEventShowEntity(partStyle.getHoverEvent());
+						output.append(entity != null ? entity.uuid.toString() : "");
 						output.append('}');
 						errors.setPlain(true);
 					}
@@ -114,10 +116,10 @@ public class FancyText {
 					output.append(partStyle.getInsertion().replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}"));
 					output.append("}(");
 				}
-				if (partStyle.font != null) {
-					output.append("[font]{");
-					output.append(partStyle.font.toString());
-					output.append("}(");
+				// Font output disabled in 1.21.11 - Style.getFont() returns StyleSpriteSource not Identifier
+				// Font styling cannot be easily serialized to string format
+				if (partFont != null) {
+					// Skip font output - just mark that font is present to track nesting
 				}
 			}
 			

@@ -17,9 +17,9 @@ public class SpecificItemsContainerIO implements NonItemNBTContainerIO {
 	}
 	
 	private ItemStack readKey(NbtCompound container, String key) {
-		if (!container.contains(key, NbtElement.COMPOUND_TYPE))
+		if (!container.contains(key) || container.get(key).getType() != NbtElement.COMPOUND_TYPE)
 			return null;
-		return NBTManagers.ITEM.deserialize(container.getCompound(key), true);
+		return NBTManagers.ITEM.deserialize(container.getCompound(key).orElse(new NbtCompound()), true);
 	}
 	private void writeKey(NbtCompound container, String key, ItemStack item, SourceContainerType source) {
 		if (item == null || item.isEmpty()) {

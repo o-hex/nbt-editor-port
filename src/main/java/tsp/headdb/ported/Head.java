@@ -7,11 +7,13 @@ import java.util.UUID;
 
 import org.apache.commons.lang3.Validate;
 
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.nbt.NBTManagers;
 import com.luneruniverse.minecraft.mod.nbteditor.tagreferences.ItemTagReferences;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import com.mojang.authlib.properties.PropertyMap;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -38,9 +40,11 @@ public class Head {
 
         ItemStack item = new ItemStack(Items.PLAYER_HEAD);
         item.manager$setCustomName(TextInst.of(Utils.colorize(category != null ? category.getColor() + name : "&8" + name)));
-        // set skull owner
-        GameProfile profile = new GameProfile(uuid, NBTManagers.COMPONENTS_EXIST ? "HDB_Head" : name);
-        profile.getProperties().put("textures", new Property("textures", value));
+        // 1.21.11: GameProfile.properties() is immutable, PropertyMap(Multimap) constructor
+        com.google.common.collect.Multimap<String, Property> propMap = com.google.common.collect.LinkedHashMultimap.create();
+        propMap.put("textures", new Property("textures", value));
+        PropertyMap properties = new PropertyMap(propMap);
+        GameProfile profile = MVMisc.createGameProfileWithProperties(uuid, NBTManagers.COMPONENTS_EXIST ? "HDB_Head" : name, properties);
         ItemTagReferences.PROFILE.set(item, Optional.of(profile));
         
         ItemTagReferences.LORE.set(item, Arrays.asList(

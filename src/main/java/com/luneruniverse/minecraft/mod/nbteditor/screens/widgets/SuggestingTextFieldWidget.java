@@ -11,20 +11,38 @@ import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Reflection;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Version;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
+
+import java.util.ArrayList;
+import java.util.List;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.ChatInputSuggestor;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 
 public class SuggestingTextFieldWidget extends NamedTextFieldWidget {
-	
+
+	// 1.21.11: defer suggestion rendering since MatrixStack z-translation doesn't work with DrawContext
+	private static final List<Runnable> deferredSuggestionRenders = new ArrayList<>();
+
+	/**
+	 * Call this at the end of the render cycle to render all deferred suggestions
+	 * on top of other UI elements. Only needed for 1.21.11+.
+	 */
+	public static void renderDeferredSuggestions() {
+		for (Runnable render : deferredSuggestionRenders)
+			render.run();
+		deferredSuggestionRenders.clear();
+	}
+
 	private final ChatInputSuggestor suggestor;
 	private BiFunction<String, Integer, CompletableFuture<Suggestions>> suggestions;
 	
@@ -90,13 +108,26 @@ public class SuggestingTextFieldWidget extends NamedTextFieldWidget {
 	public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
 		if (!isDropdownOnly())
 			super.render(matrices, mouseX, mouseY, delta);
-		matrices.push();
-		matrices.translate(0, 0, 1.0);
-		Version.newSwitch()
-				.range("1.20.0", null, () -> suggestor.render(MVDrawableHelper.getDrawContext(matrices), mouseX, mouseY))
-				.range(null, "1.19.4", () -> ChatInputSuggestor_render.get().invoke(suggestor, matrices, mouseX, mouseY))
-				.run();
-		matrices.pop();
+
+		// 1.21.11: MatrixStack z-translation doesn't work with DrawContext
+		// So we defer suggestion rendering to render on top of other elements
+		if (Version.<Boolean>newSwitch()
+				.range("1.21.11", null, true)
+				.range(null, "1.21.10", false)
+				.get()) {
+			// Capture variables for deferred rendering
+			final int mx = mouseX;
+			final int my = mouseY;
+			deferredSuggestionRenders.add(() -> suggestor.render(MVDrawableHelper.getDrawContext(matrices), mx, my));
+		} else {
+			matrices.push();
+			matrices.translate(0, 0, 1.0);
+			Version.newSwitch()
+					.range("1.20.0", null, () -> suggestor.render(MVDrawableHelper.getDrawContext(matrices), mouseX, mouseY))
+					.range(null, "1.19.4", () -> ChatInputSuggestor_render.get().invoke(suggestor, matrices, mouseX, mouseY))
+					.run();
+			matrices.pop();
+		}
 	}
 	@Override
 	protected boolean shouldShowName() {
@@ -110,8 +141,8 @@ public class SuggestingTextFieldWidget extends NamedTextFieldWidget {
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		return suggestor.mouseClicked(mouseX, mouseY, button) || !isDropdownOnly() && super.mouseClicked(mouseX, mouseY, button);
+	public boolean mouseClicked(Click click, boolean handled) {
+		return suggestor.mouseClicked(click) || !isDropdownOnly() && super.mouseClicked(click, handled);
 	}
 	
 	@Override
@@ -120,10 +151,10 @@ public class SuggestingTextFieldWidget extends NamedTextFieldWidget {
 	}
 	
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyInput input) {
 		if (!isMultiFocused())
 			return false;
-		return suggestor.keyPressed(keyCode, scanCode, modifiers) || !isDropdownOnly() && super.keyPressed(keyCode, scanCode, modifiers);
+		return suggestor.keyPressed(input) || !isDropdownOnly() && super.keyPressed(input);
 	}
 	
 	@Override

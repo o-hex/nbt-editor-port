@@ -15,6 +15,8 @@ import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVSliderWidget;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
@@ -66,18 +68,18 @@ public class ColorSelectorWidget extends GroupWidget {
 			MainUtil.fillShader(matrices, Shaders.POSITION_HSV, vertex -> MVMisc.setVertexLight(vertex, hueValue), x, y, areaSize, areaSize);
 		}
 		@Override
-		public boolean mouseClicked(double mouseX, double mouseY, int button) {
-			if (button != GLFW.GLFW_MOUSE_BUTTON_1 || !isMouseOver(mouseX, mouseY))
+		public boolean mouseClicked(Click click, boolean handled) {
+			if (click.buttonInfo().button() != GLFW.GLFW_MOUSE_BUTTON_1 || !isMouseOver(click.x(), click.y()))
 				return false;
-			mouseDragged(mouseX, mouseY, button, 0, 0);
+			mouseDragged(click, 0, 0);
 			return true;
 		}
 		@Override
-		public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-			if (button != GLFW.GLFW_MOUSE_BUTTON_1)
+		public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+			if (click.buttonInfo().button() != GLFW.GLFW_MOUSE_BUTTON_1)
 				return false;
-			mouseX = MathHelper.clamp(mouseX, x, x + areaSize);
-			mouseY = MathHelper.clamp(mouseY, y, y + areaSize);
+			double mouseX = MathHelper.clamp(click.x(), x, x + areaSize);
+			double mouseY = MathHelper.clamp(click.y(), y, y + areaSize);
 			color = Color.HSBtoRGB(hueValue / 360.0f, (float) (mouseX - x) / areaSize, 1 - (float) (mouseY - y) / areaSize);
 			field.setText("#" + String.format("%08X", color).substring(2, 8)); // Calls onColor
 			return true;
@@ -113,12 +115,12 @@ public class ColorSelectorWidget extends GroupWidget {
 				return true;
 			}
 			@Override
-			public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-				if (keyCode == GLFW.GLFW_KEY_RIGHT) {
+			public boolean keyPressed(KeyInput input) {
+				if (input.key() == GLFW.GLFW_KEY_RIGHT) {
 					setValue(getValue() + 1 / 359.0);
 					return true;
 				}
-				if (keyCode == GLFW.GLFW_KEY_LEFT) {
+				if (input.key() == GLFW.GLFW_KEY_LEFT) {
 					setValue(getValue() - 1 / 359.0);
 					return true;
 				}

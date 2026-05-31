@@ -29,22 +29,22 @@ public class EnchantsTagReference implements TagReference<Enchants, ItemStack> {
 						null,
 						componentValue -> componentValue == null ? new Enchants() : new Enchants(componentValue.getEnchantmentEntries().stream()
 								.map(entry -> new Enchants.EnchantWithLevel(entry.getKey().value(), entry.getIntValue())).collect(Collectors.toList())),
-						(componentValue, enchants) -> new ItemEnchantmentsComponent(new Object2IntOpenHashMap<>(
-								enchants.getEnchants().stream().collect(Collectors.toMap(
-										enchant -> MVRegistry.getEnchantmentRegistry().getInternalValue().getEntry(enchant.enchant()),
-										enchant -> Math.min(255, enchant.level()),
-										Math::max))),
-								componentValue == null ? true : componentValue.showInTooltip)))
+						(componentValue, enchants) -> {
+							ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(ItemEnchantmentsComponent.DEFAULT);
+							enchants.getEnchants().forEach(enchant ->
+								builder.add(MVRegistry.getEnchantmentRegistry().getInternalValue().getEntry(enchant.enchant()), Math.min(255, enchant.level())));
+							return builder.build();
+						}))
 				.range(null, "1.20.4", () -> TagReference.mapValue(Enchants::new, Enchants::getEnchants,
 						TagReference.forItems(ArrayList::new, TagReference.forLists(element -> {
 							if (!(element instanceof NbtCompound compound))
 								return null;
-							if (!compound.contains("id", NbtElement.STRING_TYPE))
+							if (!(compound.contains("id") && compound.get("id").getType() == NbtElement.STRING_TYPE))
 								return null;
-							Enchantment enchant = MVRegistry.getEnchantmentRegistry().get(IdentifierInst.of(compound.getString("id")));
+							Enchantment enchant = MVRegistry.getEnchantmentRegistry().get(IdentifierInst.of(compound.getString("id").orElse("")));
 							if (enchant == null)
 								return null;
-							int level = compound.getShort("lvl");
+							int level = compound.getShort("lvl").orElse((short) 0);
 							if (level < 1)
 								return null;
 							return new Enchants.EnchantWithLevel(enchant, level);

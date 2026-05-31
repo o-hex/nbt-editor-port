@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import org.lwjgl.glfw.GLFW;
 
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
+import net.minecraft.client.input.KeyInput;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.containers.ClientHandledScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.containers.ClientScreenHandler;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.InputOverlay;
@@ -144,16 +145,18 @@ public class PagedPane extends ClientHandledScreen {
     
     private boolean shiftKey;
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyInput input) {
+    	int keyCode = input.key();
     	if (keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT)
     		shiftKey = true;
-    	return super.keyPressed(keyCode, scanCode, modifiers);
+    	return super.keyPressed(input);
     }
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+    public boolean keyReleased(KeyInput input) {
+    	int keyCode = input.key();
     	if (keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT)
     		shiftKey = false;
-    	return super.keyReleased(keyCode, scanCode, modifiers);
+    	return super.keyReleased(input);
     }
     
     @Override

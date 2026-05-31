@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
@@ -78,22 +79,22 @@ public abstract class ConfigGroupingHorizontal<K, T extends ConfigGroupingHorizo
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(Click click, boolean handled) {
 		int xOffset = getNameWidth();
-		
+
 		for (ConfigPath path : new ArrayList<>(paths.values())) {
-			if (path.mouseClicked(mouseX - xOffset, mouseY, button))
+			if (path.mouseClicked(new Click(click.x() - xOffset, click.y(), click.buttonInfo()), handled))
 				return true;
 			xOffset += path.getSpacingWidth() + PADDING;
 		}
 		return false;
 	}
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+	public boolean mouseReleased(Click click) {
 		int xOffset = getNameWidth();
-		
+
 		for (ConfigPath path : new ArrayList<>(paths.values())) {
-			if (path.mouseReleased(mouseX - xOffset, mouseY, button))
+			if (path.mouseReleased(new Click(click.x() - xOffset, click.y(), click.buttonInfo())))
 				return true;
 			xOffset += path.getSpacingWidth() + PADDING;
 		}
@@ -102,18 +103,18 @@ public abstract class ConfigGroupingHorizontal<K, T extends ConfigGroupingHorizo
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
 		int xOffset = getNameWidth();
-		
+
 		for (ConfigPath path : new ArrayList<>(paths.values())) {
 			path.mouseMoved(mouseX - xOffset, mouseY);
 			xOffset += path.getSpacingWidth() + PADDING;
 		}
 	}
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
 		int xOffset = getNameWidth();
-		
+
 		for (ConfigPath path : new ArrayList<>(paths.values())) {
-			if (path.mouseDragged(mouseX - xOffset, mouseY, button, deltaX, deltaY))
+			if (path.mouseDragged(new Click(click.x() - xOffset, click.y(), click.buttonInfo()), deltaX, deltaY))
 				return true;
 			xOffset += path.getSpacingWidth() + PADDING;
 		}
@@ -122,7 +123,7 @@ public abstract class ConfigGroupingHorizontal<K, T extends ConfigGroupingHorizo
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
 		int xOffset = getNameWidth();
-		
+
 		for (ConfigPath path : new ArrayList<>(paths.values())) {
 			if (path.mouseScrolled(mouseX - xOffset, mouseY, xAmount, yAmount))
 				return true;

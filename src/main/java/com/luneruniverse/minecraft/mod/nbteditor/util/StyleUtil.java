@@ -6,6 +6,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalBlock;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalEntity;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalNBT;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Version;
 
 import net.minecraft.text.Style;
@@ -18,7 +19,7 @@ public class StyleUtil {
 			.range(null, "1.21.3", false)
 			.get();
 	
-	public static final Style RESET_STYLE = Style.EMPTY.withColor(Formatting.WHITE)
+	public static final Style RESET_STYLE = Style.EMPTY.withColor(Formatting.BLACK)
 			.withBold(false).withItalic(false).withUnderline(false).withStrikethrough(false).withObfuscated(false);
 	
 	public static Style getBaseNameStyle(LocalNBT localNBT, boolean itemName) {
@@ -42,6 +43,7 @@ public class StyleUtil {
 	public static final Style BOOK_STYLE = Style.EMPTY.withFormatting(Formatting.BLACK);
 	
 	public static boolean identical(Style a, Style b) {
+		// 1.21.11: Style.getFont() returns StyleSpriteSource
 		boolean output = Objects.equals(a.getColor(), b.getColor()) &&
 				a.bold == b.bold &&
 				a.italic == b.italic &&
@@ -51,11 +53,11 @@ public class StyleUtil {
 				Objects.equals(a.getClickEvent(), b.getClickEvent()) &&
 				Objects.equals(a.getHoverEvent(), b.getHoverEvent()) &&
 				Objects.equals(a.getInsertion(), b.getInsertion()) &&
-				Objects.equals(a.font, b.font);
-		
+				Objects.equals(a.getFont(), b.getFont());
+
 		if (SHADOW_COLOR_EXISTS)
 			output &= Objects.equals(a.getShadowColor(), b.getShadowColor());
-		
+
 		return output;
 	}
 	
@@ -69,7 +71,7 @@ public class StyleUtil {
 	
 	public static Style minus(Style style, Style base) {
 		Style output = Style.EMPTY;
-		
+
 		if (style.getColor() != null && !style.getColor().equals(base.getColor()))
 			output = output.withColor(style.getColor());
 		if (style.bold != null && !style.bold.equals(base.bold))
@@ -90,12 +92,13 @@ public class StyleUtil {
 			output = output.withHoverEvent(style.getHoverEvent());
 		if (style.getInsertion() != null && !style.getInsertion().equals(base.getInsertion()))
 			output = output.withInsertion(style.getInsertion());
-		if (style.font != null && !style.font.equals(base.font))
-			output = output.withFont(style.font);
-		
+		// 1.21.11: Style.getFont() returns StyleSpriteSource
+		if (style.getFont() != null && !style.getFont().equals(base.getFont()))
+			output = output.withFont(style.getFont());
+
 		if (SHADOW_COLOR_EXISTS && style.getShadowColor() != null && !style.getShadowColor().equals(base.getShadowColor()))
 			output = output.withShadowColor(style.getShadowColor());
-		
+
 		return output;
 	}
 	

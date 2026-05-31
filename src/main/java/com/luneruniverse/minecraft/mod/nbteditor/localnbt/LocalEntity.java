@@ -23,9 +23,10 @@ import com.luneruniverse.minecraft.mod.nbteditor.server.ServerMVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.tagreferences.ItemTagReferences;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.util.Uuids;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.entity.Entity;
@@ -45,10 +46,10 @@ import net.minecraft.world.World;
 public class LocalEntity implements LocalNBT {
 	
 	public static LocalEntity deserialize(NbtCompound nbt, int defaultDataVersion) {
-		NbtCompound tag = nbt.getCompound("tag");
-		tag.putString("id", nbt.getString("id"));
+		NbtCompound tag = nbt.getCompoundOrEmpty("tag");
+		tag.putString("id", nbt.getString("id", ""));
 		tag = MainUtil.updateDynamic(TypeReferences.ENTITY, tag, nbt.get("DataVersion"), defaultDataVersion);
-		String id = tag.getString("id");
+		String id = tag.getString("id", "");
 		tag.remove("id");
 		return new LocalEntity(MVRegistry.ENTITY_TYPE.get(IdentifierInst.of(id)), tag);
 	}
@@ -151,13 +152,13 @@ public class LocalEntity implements LocalNBT {
 		}
 		MVDrawableHelper.applyModelViewMatrix();
 		
-		DiffuseLighting.method_34742();
+		// TODO: Entity rendering API changed significantly in 1.21.11 - needs reimplementation
+		// DiffuseLighting API changed
 		VertexConsumerProvider.Immediate provider = MVDrawableHelper.getVertexConsumerProvider();
-		EntityRenderDispatcher dispatcher = MainUtil.client.getEntityRenderDispatcher();
-		dispatcher.setRenderShadows(false);
-		rotation.applyToEntityRenderDispatcher(dispatcher);
+		EntityRenderManager dispatcher = MainUtil.client.getEntityRenderDispatcher();
+		// setRenderShadows and setRotation removed from EntityRenderManager in 1.21.11
+		// rotation.applyToEntityRenderManager(dispatcher);
 		MVMisc.renderEntity(dispatcher, getCachedEntity(), 0, 0, 0, 0, tickDelta, renderMatrices, provider, 0xF000F0);
-		dispatcher.setRenderShadows(true);
 		provider.draw();
 		
 		matrices.pop();
@@ -194,9 +195,9 @@ public class LocalEntity implements LocalNBT {
 	}
 	@Override
 	public Text toHoverableText() {
-		UUID uuid = (nbt.containsUuid("UUID") ? nbt.getUuid("UUID") : UUID.nameUUIDFromBytes(new byte[] {0, 0, 0, 0}));
+		UUID uuid = nbt.getIntArray("UUID").map(Uuids::toUuid).orElse(UUID.nameUUIDFromBytes(new byte[] {0, 0, 0, 0}));
 		return TextInst.bracketed(getName()).styled(
-				style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ENTITY, new HoverEvent.EntityContent(
+				style -> style.withHoverEvent(new HoverEvent.ShowEntity(new HoverEvent.EntityContent(
 						entityType, uuid, MainUtil.getNbtNameSafely(nbt, "CustomName", () -> null)))));
 	}
 	

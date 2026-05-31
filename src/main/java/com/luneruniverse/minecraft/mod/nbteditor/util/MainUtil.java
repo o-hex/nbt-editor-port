@@ -79,8 +79,9 @@ public class MainUtil {
 	
 	public static void saveItem(Hand hand, ItemStack item) {
 		client.player.setStackInHand(hand, item.copy());
+		// 1.21.11: selectedSlot is private, use getSelectedSlot()
 		clickCreativeStack(item, hand == Hand.OFF_HAND ? SlotUtil.createOffHandInContainer() :
-			SlotUtil.createHotbarInContainer(client.player.getInventory().selectedSlot));
+			SlotUtil.createHotbarInContainer(client.player.getInventory().getSelectedSlot()));
 	}
 	public static void saveItem(EquipmentSlot equipment, ItemStack item) {
 		if (equipment == EquipmentSlot.MAINHAND)
@@ -88,7 +89,8 @@ public class MainUtil {
 		else if (equipment == EquipmentSlot.OFFHAND)
 			saveItem(Hand.OFF_HAND, item);
 		else {
-			client.player.getInventory().armor.set(equipment.getEntitySlotId(), item.copy());
+			// 1.21.11: armor list removed, use setStack with slot index
+			client.player.getInventory().setStack(SlotUtil.createArmorInInv(equipment), item.copy());
 			clickCreativeStack(item, SlotUtil.createArmorInContainer(equipment));
 		}
 	}
@@ -146,6 +148,48 @@ public class MainUtil {
 	
 	
 	
+	// 1.21.11: Matrix3x2fStack for scaling instead of MatrixStack
+	public static void drawScaledWrappingString(MatrixStack matrices, TextRenderer renderer, String text, int x, int y, int maxWidth, int color, boolean centerHorizontal, boolean centerVertical, float scale) {
+		if (Version.<Boolean>newSwitch()
+				.range("1.21.11", null, true)
+				.range(null, "1.21.10", false)
+				.get()) {
+			net.minecraft.client.gui.DrawContext context = MVDrawableHelper.getDrawContext(matrices);
+			if (context != null) {
+				org.joml.Matrix3x2fStack contextMatrices = context.getMatrices();
+				// Get translation offset from MatrixStack (applied by parent like List2D)
+				org.joml.Matrix4f matrix = matrices.peek().getPositionMatrix();
+				int offsetX = (int) matrix.m30();
+				int offsetY = (int) matrix.m31();
+
+				contextMatrices.pushMatrix();
+				// Translate to position (including MatrixStack offset) and scale
+				contextMatrices.translate(x + offsetX, y + offsetY);
+				contextMatrices.scale(scale, scale);
+
+				// Create a fresh MatrixStack associated with the same context
+				// This ensures getTranslationOffset returns (0,0) since we've already
+				// applied the offset to Matrix3x2fStack above
+				MatrixStack freshMatrices = MVDrawableHelper.getMatrices(context);
+
+				// Draw at origin with inverse-scaled maxWidth
+				double invScale = 1.0 / scale;
+				drawWrappingString(freshMatrices, renderer, text, 0, 0, (int) (maxWidth * invScale), color, centerHorizontal, centerVertical);
+
+				contextMatrices.popMatrix();
+			} else {
+				// Fallback to normal size if no context
+				drawWrappingString(matrices, renderer, text, x, y, maxWidth, color, centerHorizontal, centerVertical);
+			}
+		} else {
+			matrices.push();
+			matrices.scale(scale, scale, 1.0f);
+			double invScale = 1.0 / scale;
+			drawWrappingString(matrices, renderer, text, (int) (x * invScale), (int) (y * invScale), (int) (maxWidth * invScale), color, centerHorizontal, centerVertical);
+			matrices.pop();
+		}
+	}
+
 	public static void drawWrappingString(MatrixStack matrices, TextRenderer renderer, String text, int x, int y, int maxWidth, int color, boolean centerHorizontal, boolean centerVertical) {
 		maxWidth = Math.max(maxWidth, renderer.getWidth("ww"));
 		
@@ -265,14 +309,17 @@ public class MainUtil {
 		if (NBTManagers.COMPONENTS_EXIST)
 			return item.getName();
 		NbtCompound nbt = item.manager$getNbt();
-		if (nbt != null)
-			nbt = nbt.getCompound("display");
+		if (nbt != null) {
+			// 1.21.11: getCompound() returns Optional
+			nbt = nbt.getCompound("display").orElse(null);
+		}
 		return getNbtNameSafely(nbt, "Name", () -> item.getItem().getName(item));
 	}
 	public static Text getNbtNameSafely(NbtCompound nbt, String key, Supplier<Text> defaultName) {
-		if (nbt != null && nbt.contains(key, NbtElement.STRING_TYPE)) {
+		// 1.21.11: contains(String, byte) removed, getString() returns Optional
+		if (nbt != null && nbt.contains(key) && nbt.get(key).getType() == NbtElement.STRING_TYPE) {
             try {
-                Text text = TextInst.fromJson(nbt.getString(key));
+                Text text = TextInst.fromJson(nbt.getString(key).orElse(null));
                 if (text != null)
                     return text;
             } catch (JsonParseException e) {}
@@ -455,11 +502,17 @@ public class MainUtil {
 	
 	
 	public static void fillShader(MatrixStack matrices, MVShaderAndLayer shader, Consumer<VertexConsumer> data, int x, int y, int width, int height) {
+		// Shader system was redesigned in 1.21.11 - render fallback solid color
+		if (shader == null || shader.layer() == null) {
+			MVDrawableHelper.fill(matrices, x, y, x + width, y + height, 0xFF888888);
+			return;
+		}
+
 		int x1 = x;
 		int y1 = y;
 		int x2 = x + width;
 		int y2 = y + height;
-		
+
 		MVMatrix4f matrix = MVMatrix4f.getPositionMatrix(matrices.peek());
 		VertexConsumer vertexConsumer = MVMisc.beginDrawingShader(matrices, shader);
 		
@@ -479,9 +532,8 @@ public class MainUtil {
 		data.accept(vertexConsumer);
 		MVMisc.nextVertex(vertexConsumer);
 		
-		RenderSystem.disableDepthTest();
+		// 1.21.11: RenderSystem depth test methods removed
 		MVMisc.endDrawingShader(matrices, vertexConsumer);
-		RenderSystem.enableDepthTest();
 	}
 	
 	
@@ -517,7 +569,8 @@ public class MainUtil {
 	public static NbtCompound fillId(NbtCompound nbt, String id) {
 		if (!NBTManagers.COMPONENTS_EXIST)
 			return nbt;
-		if (!nbt.contains("id", NbtElement.STRING_TYPE))
+		// 1.21.11: contains(String, byte) removed
+		if (!(nbt.contains("id") && nbt.get("id").getType() == NbtElement.STRING_TYPE))
 			nbt.putString("id", id);
 		return nbt;
 	}

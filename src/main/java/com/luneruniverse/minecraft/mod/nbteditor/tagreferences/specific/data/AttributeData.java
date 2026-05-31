@@ -82,6 +82,7 @@ public record AttributeData(EntityAttribute attribute, double value, Optional<At
 					case LEGS -> LEGS;
 					case FEET -> FEET;
 					case BODY -> BODY;
+					default -> ANY; // Handle any new enum values added in future versions
 				};
 			}
 			public static List<Slot> getNotOnlyForComponents() {

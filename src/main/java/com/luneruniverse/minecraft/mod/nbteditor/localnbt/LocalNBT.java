@@ -16,7 +16,8 @@ import net.minecraft.util.Identifier;
 
 public interface LocalNBT {
 	public static Optional<LocalNBT> deserialize(NbtCompound nbt, int defaultDataVersion) {
-		return Optional.ofNullable(switch (nbt.contains("type", NbtElement.STRING_TYPE) ? nbt.getString("type") : "item") {
+		String type = nbt.getString("type", "item");
+		return Optional.ofNullable(switch (type) {
 			case "item" -> LocalItemStack.deserialize(nbt, defaultDataVersion);
 			case "block" -> LocalBlock.deserialize(nbt, defaultDataVersion);
 			case "entity" -> LocalEntity.deserialize(nbt, defaultDataVersion);
@@ -87,7 +88,11 @@ public interface LocalNBT {
 	}
 	
 	public void renderIcon(MatrixStack matrices, int x, int y, float tickDelta);
-	
+	public default void renderIconScaled(MatrixStack matrices, int x, int y, float tickDelta, float scale) {
+		// Default implementation just calls renderIcon - subclasses can override for proper scaling
+		renderIcon(matrices, x, y, tickDelta);
+	}
+
 	public Optional<ItemStack> toItem();
 	public NbtCompound serialize();
 	public Text toHoverableText();

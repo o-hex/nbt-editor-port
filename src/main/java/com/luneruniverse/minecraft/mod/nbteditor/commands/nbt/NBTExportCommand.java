@@ -34,7 +34,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.PathUtil;
 
 public class NBTExportCommand extends ClientCommand {
 	
@@ -62,7 +61,7 @@ public class NBTExportCommand extends ClientCommand {
 	private static void stripEntityTags(NbtCompound nbt, String... tags) {
 		for (String tag : tags)
 			nbt.remove(tag);
-		for (NbtElement passenger : nbt.getList("Passengers", NbtElement.COMPOUND_TYPE))
+		for (NbtElement passenger : nbt.getListOrEmpty("Passengers"))
 			stripEntityTags((NbtCompound) passenger, tags);
 	}
 	
@@ -70,10 +69,12 @@ public class NBTExportCommand extends ClientCommand {
 		return MVRegistry.ITEM.getId(item.getItem()).toString() + NBTManagers.ITEM.getNbtString(item) + " " + item.getCount();
 	}
 	private static String getBlockArgs(LocalBlock block) {
-		return block.getId().toString() + block.getState().toString() + (block.getNBT() == null ? "" : block.getNBT().asString());
+		// 1.21.11: asString() returns Optional
+		return block.getId().toString() + block.getState().toString() + (block.getNBT() == null ? "" : block.getNBT().asString().orElse(""));
 	}
 	private static String getEntityArgs(LocalEntity entity) {
-		return entity.getId().toString() + " ~ ~ ~" + (entity.getNBT() == null ? "" : " " + entity.getNBT().asString());
+		// 1.21.11: asString() returns Optional
+		return entity.getId().toString() + " ~ ~ ~" + (entity.getNBT() == null ? "" : " " + entity.getNBT().asString().orElse(""));
 	}
 	
 	private static String getCommand(String itemPrefix, String blockPrefix, String entityPrefix, LocalNBT nbt, boolean stripEntityUUIDs) {
@@ -98,16 +99,29 @@ public class NBTExportCommand extends ClientCommand {
 		MainUtil.client.player.sendMessage(TextInst.translatable("nbteditor.nbt.export.copied"), false);
 	}
 	
+	private static String getNextUniqueName(File dir, String name, String extension) {
+		String baseName = name + extension;
+		File file = new File(dir, baseName);
+		if (!file.exists()) return baseName;
+		int i = 1;
+		while (true) {
+			String newName = name + "_" + i + extension;
+			file = new File(dir, newName);
+			if (!file.exists()) return newName;
+			i++;
+		}
+	}
+
 	private static void exportToFile(NbtCompound nbt, String name) {
 		try {
 			if (!exportDir.exists())
 				Files.createDirectory(exportDir.toPath());
-			File output = new File(exportDir, PathUtil.getNextUniqueName(exportDir.toPath(), name, ".nbt"));
+			File output = new File(exportDir, getNextUniqueName(exportDir, name, ".nbt"));
 			nbt.putInt("DataVersion", Version.getDataVersion());
 			MVMisc.writeCompressedNbt(nbt, output);
 			MainUtil.client.player.sendMessage(TextUtil.attachFileTextOptions(TextInst.translatable("nbteditor.nbt.export.file.success",
 					TextInst.literal(output.getName()).formatted(Formatting.UNDERLINE).styled(style ->
-					style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, output.getAbsolutePath())))), output), false);
+					style.withClickEvent(new ClickEvent.OpenFile(output.getAbsolutePath())))), output), false);
 		} catch (Exception e) {
 			NBTEditor.LOGGER.error("Error while exporting item", e);
 			MainUtil.client.player.sendMessage(TextInst.translatable("nbteditor.nbt.export.file.error", e.getMessage()), false);

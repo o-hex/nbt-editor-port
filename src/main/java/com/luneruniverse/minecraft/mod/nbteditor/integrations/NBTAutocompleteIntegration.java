@@ -24,11 +24,15 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
-import net.minecraft.nbt.visitor.StringNbtWriter;
+import java.util.regex.Pattern;
 import net.minecraft.util.Identifier;
 
 public class NBTAutocompleteIntegration extends Integration {
-	
+
+	// Pattern for simple NBT names that don't need escaping (alphanumeric, underscore, hyphen, dot, plus)
+	// This replaces StringNbtWriter.SIMPLE_NAME which was removed in 1.21.11
+	private static final Pattern SIMPLE_NAME = Pattern.compile("[A-Za-z0-9._+-]+");
+
 	public static final Optional<NBTAutocompleteIntegration> INSTANCE = Integration.getOptional(NBTAutocompleteIntegration::new);
 	
 	private static StringRange shiftRange(StringRange range, int shift) {
@@ -161,7 +165,7 @@ public class NBTAutocompleteIntegration extends Integration {
 		});
 	}
 	private String escapeKey(String key) {
-		if (key.isEmpty() || StringNbtWriter.SIMPLE_NAME.matcher(key).matches())
+		if (key.isEmpty() || SIMPLE_NAME.matcher(key).matches())
 			return key;
 		return NbtString.escape(key);
 	}

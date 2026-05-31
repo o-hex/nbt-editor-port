@@ -26,6 +26,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.TranslatedGroup
 import com.luneruniverse.minecraft.mod.nbteditor.tagreferences.WrittenBookTagReferences;
 
 import net.minecraft.client.gui.screen.ingame.BookScreen.Contents;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
@@ -167,7 +168,7 @@ public class BookScreen extends LocalEditorScreen<LocalItem> {
 					TextInst.translatable("nbteditor.book.preview.click.action",
 							MVMisc.getClickEventActionName(style.getClickEvent().getAction())),
 					TextInst.of(""),
-					TextInst.translatable("nbteditor.book.preview.click.value", style.getClickEvent().getValue())), 500);
+					TextInst.translatable("nbteditor.book.preview.click.value", MVMisc.getClickEventValue(style.getClickEvent()))), 500);
 		});
 	}
 	
@@ -204,12 +205,12 @@ public class BookScreen extends LocalEditorScreen<LocalItem> {
 					net.minecraft.client.gui.screen.ingame.BookScreen preview =
 							new net.minecraft.client.gui.screen.ingame.BookScreen(getPreviewItem()) {
 						@Override
-						public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-							if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+						public boolean keyPressed(KeyInput input) {
+							if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 								setOverlay(null);
 								return true;
 							}
-							return super.keyPressed(keyCode, scanCode, modifiers);
+							return super.keyPressed(input);
 						}
 					};
 					setOverlayScreen(preview, 200);
@@ -252,12 +253,13 @@ public class BookScreen extends LocalEditorScreen<LocalItem> {
 	}
 	
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyInput input) {
 		if (getOverlay() != null)
-			return super.keyPressed(keyCode, scanCode, modifiers);
-		if (super.keyPressed(keyCode, scanCode, modifiers))
+			return super.keyPressed(input);
+		if (super.keyPressed(input))
 			return true;
-		
+
+		int keyCode = input.key();
 		if (keyCode == GLFW.GLFW_KEY_PAGE_UP || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
 			boolean prev = (keyCode == GLFW.GLFW_KEY_PAGE_DOWN);
 			if (ConfigScreen.isInvertedPageKeybinds())

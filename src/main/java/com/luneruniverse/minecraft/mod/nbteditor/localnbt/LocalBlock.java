@@ -42,21 +42,21 @@ public class LocalBlock implements LocalNBT {
 	
 	public static LocalBlock deserialize(NbtCompound nbt, int defaultDataVersion) {
 		NbtElement dataVersion = nbt.get("DataVersion");
-		
-		String id = MainUtil.updateDynamic(TypeReferences.BLOCK_NAME, NbtString.of(nbt.getString("id")), dataVersion, defaultDataVersion).asString();
+
+		String id = MainUtil.updateDynamic(TypeReferences.BLOCK_NAME, NbtString.of(nbt.getString("id", "")), dataVersion, defaultDataVersion).asString().orElse("");
 		Block block = MVRegistry.BLOCK.get(IdentifierInst.of(id));
-		
+
 		BlockStateProperties state = new BlockStateProperties(block.getDefaultState());
-		state.setValues(MainUtil.updateDynamic(TypeReferences.BLOCK_STATE, nbt.getCompound("state"), dataVersion, defaultDataVersion));
-		
+		state.setValues(MainUtil.updateDynamic(TypeReferences.BLOCK_STATE, nbt.getCompoundOrEmpty("state"), dataVersion, defaultDataVersion));
+
 		NbtCompound tag = null;
-		if (nbt.contains("tag", NbtElement.COMPOUND_TYPE)) {
-			tag = nbt.getCompound("tag");
-			tag.putString("id", nbt.getString("id"));
+		if (nbt.contains("tag") && nbt.get("tag").getType() == NbtElement.COMPOUND_TYPE) {
+			tag = nbt.getCompoundOrEmpty("tag");
+			tag.putString("id", nbt.getString("id", ""));
 			tag = MainUtil.updateDynamic(TypeReferences.BLOCK_ENTITY, tag, dataVersion, defaultDataVersion);
 			tag.remove("id");
 		}
-		
+
 		return new LocalBlock(block, state, tag);
 	}
 	
@@ -158,8 +158,9 @@ public class LocalBlock implements LocalNBT {
 	
 	@Override
 	public void renderIcon(MatrixStack matrices, int x, int y, float tickDelta) {
-		RenderSystem.disableCull();
-		
+		// TODO: Block rendering API changed significantly in 1.21.11 - needs reimplementation
+		// RenderSystem.disableCull/enableCull and RenderLayer.getCutout() removed
+		// The entire rendering pipeline has been redesigned
 		matrices.push();
 		MatrixStack renderMatrices = Version.<MatrixStack>newSwitch()
 				.range("1.19.4", null, matrices)
@@ -168,20 +169,12 @@ public class LocalBlock implements LocalNBT {
 		MVMatrix4f.ofScale(1, 1, -1).applyToPositionMatrix(renderMatrices);
 		LocalNBT.makeRotatingIcon(renderMatrices, x, y, 1, true);
 		renderMatrices.translate(-0.5, -0.5, -0.5);
-		
-		VertexConsumerProvider.Immediate provider = MVDrawableHelper.getVertexConsumerProvider();
-		MVMisc.renderBlock(MainUtil.client.getBlockRenderManager(), state.applyTo(block.getDefaultState()),
-				new BlockPos(0, 1000, 0), MainUtil.client.world, renderMatrices,
-				provider.getBuffer(RenderLayer.getCutout()), false);
-		if (isBlockEntity()) {
-			MVMisc.renderBlockEntity(MainUtil.client.getBlockEntityRenderDispatcher(),
-					getCachedBlockEntity(), tickDelta, renderMatrices, provider);
-		}
-		provider.draw();
-		
+
+		// Rendering temporarily disabled for 1.21.11
+		// VertexConsumerProvider.Immediate provider = MVDrawableHelper.getVertexConsumerProvider();
+		// provider.draw();
+
 		matrices.pop();
-		
-		RenderSystem.enableCull();
 	}
 	
 	@Override
@@ -229,7 +222,7 @@ public class LocalBlock implements LocalNBT {
 			tooltip = TextInst.literal("").append(customName).append("\n").append(tooltip);
 		final Text finalTooltip = tooltip;
 		return TextInst.bracketed(getName()).styled(
-				style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, finalTooltip)));
+				style -> style.withHoverEvent(new HoverEvent.ShowText(finalTooltip)));
 	}
 	
 	public BlockReference place(BlockPos pos) {

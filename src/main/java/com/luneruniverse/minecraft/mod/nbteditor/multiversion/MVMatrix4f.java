@@ -154,10 +154,21 @@ public class MVMatrix4f {
 				.run();
 	}
 	
-	private static final Reflection.MethodInvoker VertexConsumer_vertex =
-			Reflection.getMethod(VertexConsumer.class, "method_22918", MethodType.methodType(VertexConsumer.class, Matrix4f_class, float.class, float.class, float.class));
+	// 1.21.11: VertexConsumer.vertex(Matrix4f, x, y, z) removed
+	private static final Supplier<Reflection.MethodInvoker> VertexConsumer_vertex_withMatrix =
+			Reflection.getOptionalMethod(VertexConsumer.class, "method_22918", MethodType.methodType(VertexConsumer.class, Matrix4f_class, float.class, float.class, float.class));
 	public VertexConsumer applyToVertex(VertexConsumer buffer, float x, float y, float z) {
-		return VertexConsumer_vertex.invoke(buffer, value, x, y, z);
+		return Version.<VertexConsumer>newSwitch()
+				.range("1.21.11", null, () -> {
+					// 1.21.11: manually transform the vertex and use direct vertex() method
+					Matrix4f matrix = (Matrix4f) value;
+					float tx = matrix.m00() * x + matrix.m10() * y + matrix.m20() * z + matrix.m30();
+					float ty = matrix.m01() * x + matrix.m11() * y + matrix.m21() * z + matrix.m31();
+					float tz = matrix.m02() * x + matrix.m12() * y + matrix.m22() * z + matrix.m32();
+					return buffer.vertex(tx, ty, tz);
+				})
+				.range(null, "1.21.10", () -> VertexConsumer_vertex_withMatrix.get().invoke(buffer, value, x, y, z))
+				.get();
 	}
 	
 }

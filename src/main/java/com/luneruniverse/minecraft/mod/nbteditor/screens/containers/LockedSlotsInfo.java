@@ -8,6 +8,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.It
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 import com.luneruniverse.minecraft.mod.nbteditor.util.SlotUtil;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenHandler;
@@ -102,6 +103,13 @@ public class LockedSlotsInfo {
 		for (Slot slot : handler.slots) {
 			if ((slot.inventory == MainUtil.client.player.getInventory() ? player : container) && isBlocked(slot, explicitly))
 				MVDrawableHelper.drawSlotHighlight(matrices, slot.x, slot.y, 0x60FF0000);
+		}
+	}
+
+	public void renderLockedHighlights(DrawContext context, ScreenHandler handler, boolean explicitly, boolean player, boolean container) {
+		for (Slot slot : handler.slots) {
+			if ((slot.inventory == MainUtil.client.player.getInventory() ? player : container) && isBlocked(slot, explicitly))
+				context.fillGradient(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x60FF0000, 0x60FF0000);
 		}
 	}
 	

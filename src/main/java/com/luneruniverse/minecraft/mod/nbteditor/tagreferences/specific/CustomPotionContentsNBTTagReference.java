@@ -26,8 +26,8 @@ public class CustomPotionContentsNBTTagReference implements TagReference<CustomP
 		Integer color = null;
 		if (object.manager$hasNbt()) {
 			NbtCompound nbt = object.manager$getNbt();
-			if (nbt.contains("CustomPotionColor", NbtElement.NUMBER_TYPE))
-				color = nbt.getInt("CustomPotionColor");
+			if (nbt.contains("CustomPotionColor") && nbt.get("CustomPotionColor").getType() == NbtElement.INT_TYPE)
+				color = nbt.getInt("CustomPotionColor").orElse(0);
 		}
 		List<StatusEffectInstance> effects = PotionUtil_getCustomPotionEffects.get().invoke(null, object);
 		return new CustomPotionContents(Optional.ofNullable(color), effects);

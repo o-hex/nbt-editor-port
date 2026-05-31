@@ -113,12 +113,15 @@ public class LocalItemParts extends LocalItem {
 				}
 			} else {
 				NbtCompound nbt = getOrCreateNBT();
-				nbt.putString(nbt.contains("minecraft:custom_name") || !nbt.contains("custom_name") ?
-						"minecraft:custom_name" : "custom_name", TextInst.toJsonString(name));
+				String key = nbt.contains("minecraft:custom_name") || !nbt.contains("custom_name") ?
+						"minecraft:custom_name" : "custom_name";
+				// In 1.21.8+, use proper NBT encoding (TextCodecs.CODEC with NbtOps)
+				// For simple literal texts, this produces a raw NbtString, not JSON-encoded
+				nbt.put(key, TextInst.toNbtElement(name));
 			}
 		} else {
 			NbtCompound nbt = getOrCreateNBT();
-			NbtCompound display = nbt.getCompound("display");
+			NbtCompound display = nbt.getCompoundOrEmpty("display");
 			if (name == null)
 				display.remove("Name");
 			else {
@@ -176,6 +179,10 @@ public class LocalItemParts extends LocalItem {
 	@Override
 	public void renderIcon(MatrixStack matrices, int x, int y, float tickDelta) {
 		MVDrawableHelper.renderItem(matrices, 200.0F, true, getCachedItem(), x, y);
+	}
+	@Override
+	public void renderIconScaled(MatrixStack matrices, int x, int y, float tickDelta, float scale) {
+		MVDrawableHelper.renderItemScaled(matrices, 200.0F, true, getCachedItem(), x, y, scale);
 	}
 	
 	@Override

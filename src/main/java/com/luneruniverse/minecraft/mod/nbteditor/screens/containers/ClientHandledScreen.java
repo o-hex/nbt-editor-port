@@ -12,6 +12,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IgnoreCloseScreenP
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.OldEventBehavior;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.Version;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.InventoryItemReference;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.ItemReference;
@@ -65,10 +66,11 @@ public class ClientHandledScreen extends GenericContainerScreen implements OldEv
 			return false;
 		
 		boolean notAir = item != null && !item.isEmpty();
-		if (hasControlDown()) {
+		// 1.21.11: Screen.hasControlDown()/hasShiftDown() removed
+		if (MVMisc.hasControlDown()) {
 			if (notAir && ContainerIO.isContainer(item))
 				ContainerScreen.show(ref);
-		} else if (hasShiftDown()) {
+		} else if (MVMisc.hasShiftDown()) {
 			if (notAir)
 				MainUtil.client.setScreen(new LocalFactoryScreen<>(ref));
 		} else
@@ -114,15 +116,31 @@ public class ClientHandledScreen extends GenericContainerScreen implements OldEv
 	
 	protected void drawForeground(MatrixStack matrices, int mouseX, int mouseY) {
 		getLockedSlotsInfo().renderLockedHighlights(matrices, handler, true, false, true);
-		
+
 		MVDrawableHelper.drawTextWithoutShadow(matrices, textRenderer, getRenderedTitle(), titleX, titleY, 4210752);
 		MVDrawableHelper.drawTextWithoutShadow(matrices, textRenderer, playerInventoryTitle, playerInventoryTitleX, playerInventoryTitleY, 4210752);
 	}
 	@Override
-	protected final void drawForeground(DrawContext context, int mouseX, int mouseY) {
-		drawForeground(MVDrawableHelper.getMatrices(context), mouseX, mouseY);
+	protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
+		Version.newSwitch()
+				.range("1.21.11", null, () -> {
+					getLockedSlotsInfo().renderLockedHighlights(context, handler, true, false, true);
+
+					int titleColor = 4210752 | 0xFF000000;
+					int maxTitleWidth = backgroundWidth - titleX - 8;
+					Text renderedTitle = getRenderedTitle();
+					if (textRenderer.getWidth(renderedTitle) > maxTitleWidth) {
+						String titleStr = renderedTitle.getString();
+						String trimmed = textRenderer.trimToWidth(titleStr, maxTitleWidth - textRenderer.getWidth("..."));
+						renderedTitle = TextInst.literal(trimmed + "...");
+					}
+					context.drawText(textRenderer, renderedTitle, titleX, titleY, titleColor, false);
+					context.drawText(textRenderer, playerInventoryTitle, playerInventoryTitleX, playerInventoryTitleY, titleColor, false);
+				})
+				.range(null, "1.21.10", () -> drawForeground(MVDrawableHelper.getMatrices(context), mouseX, mouseY))
+				.run();
 	}
-	protected final void method_2388(MatrixStack matrices, int mouseX, int mouseY) {
+	public final void method_2388(MatrixStack matrices, int mouseX, int mouseY) {
 		drawForeground(matrices, mouseX, mouseY);
 	}
 	protected Text getRenderedTitle() {
@@ -223,7 +241,8 @@ public class ClientHandledScreen extends GenericContainerScreen implements OldEv
 		if (!(this instanceof CursorHistoryScreen))
 			GetLostItemCommand.addToHistory(handler.getCursorStack());
 		
-		if (!(slot != null && allowEnchantmentCombine() && Screen.hasControlDown() && tryCombineEnchantments(slot, actionType)))
+		// 1.21.11: Screen.hasControlDown() removed
+		if (!(slot != null && allowEnchantmentCombine() && MVMisc.hasControlDown() && tryCombineEnchantments(slot, actionType)))
 			handler.onSlotClick(slot == null ? slotId : slot.id, button, actionType, MainUtil.client.player);
 		
 		if (!(this instanceof CursorHistoryScreen))

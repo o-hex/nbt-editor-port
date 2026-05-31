@@ -19,8 +19,10 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.util.FancyConfirmScreen
 import com.luneruniverse.minecraft.mod.nbteditor.screens.widgets.NamedTextFieldWidget;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
@@ -90,20 +92,20 @@ public class ClientChestScreen extends ClientHandledScreen {
 		
 		nameField = new NamedTextFieldWidget(this.x - 87, this.y, 83, 16) {
 			@Override
-			public boolean mouseClicked(double mouseX, double mouseY, int button) {
-				boolean output = super.mouseClicked(mouseX, mouseY, button);
+			public boolean mouseClicked(Click click, boolean handled) {
+				boolean output = super.mouseClicked(click, handled);
 				if (output)
 					navigationClicked = true;
 				return output;
 			}
 			@Override
-			public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-				if (keyCode == GLFW.GLFW_KEY_ENTER && !nameField.isValid()) {
+			public boolean keyPressed(KeyInput input) {
+				if (input.key() == GLFW.GLFW_KEY_ENTER && !nameField.isValid()) {
 					nameField.setValid(true);
 					ClientChestHelper.setNameOfPage(PAGE, nameField.getText());
 					return true;
 				}
-				return super.keyPressed(keyCode, scanCode, modifiers);
+				return super.keyPressed(input);
 			}
 		}.name(TextInst.translatable("nbteditor.client_chest.page_name"));
 		nameField.setMaxLength(Integer.MAX_VALUE);
@@ -119,8 +121,8 @@ public class ClientChestScreen extends ClientHandledScreen {
 		
 		pageField = new TextFieldWidget(textRenderer, this.x - 63, this.y + 22, 35, 16, TextInst.of("")) {
 			@Override
-			public boolean mouseClicked(double mouseX, double mouseY, int button) {
-				boolean output = super.mouseClicked(mouseX, mouseY, button);
+			public boolean mouseClicked(Click click, boolean handled) {
+				boolean output = super.mouseClicked(click, handled);
 				if (output)
 					navigationClicked = true;
 				return output;
@@ -225,9 +227,10 @@ public class ClientChestScreen extends ClientHandledScreen {
 		pageField.tick();
 	}
 	
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyInput input) {
 		navigationClicked = false;
-		
+		int keyCode = input.key();
+
 		if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
 			close();
 			return true;
@@ -236,7 +239,7 @@ public class ClientChestScreen extends ClientHandledScreen {
 			boolean prev = (keyCode == GLFW.GLFW_KEY_PAGE_DOWN);
 			if (ConfigScreen.isInvertedPageKeybinds())
 				prev = !prev;
-			boolean jump = hasShiftDown();
+			boolean jump = MVMisc.hasShiftDown();
 			if (prev) {
 				if (jump)
 					prevPageJump();
@@ -250,7 +253,7 @@ public class ClientChestScreen extends ClientHandledScreen {
 			}
 			return true;
 		}
-		
+
 		if (focusedSlot != null) {
 			boolean lockedSlot = (focusedSlot.inventory == handler.getInventory() &&
 					dynamicItems.isSlotLocked(focusedSlot.getIndex()));
@@ -262,18 +265,18 @@ public class ClientChestScreen extends ClientHandledScreen {
 				}
 			}
 		}
-		
-		return !this.nameField.keyPressed(keyCode, scanCode, modifiers) && !this.nameField.isActive() &&
-				!this.pageField.keyPressed(keyCode, scanCode, modifiers) && !this.pageField.isActive()
-				? super.keyPressed(keyCode, scanCode, modifiers) : true;
+
+		return !this.nameField.keyPressed(input) && !this.nameField.isActive() &&
+				!this.pageField.keyPressed(input) && !this.pageField.isActive()
+				? super.keyPressed(input) : true;
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(Click click, boolean handled) {
 		navigationClicked = false;
-		MVMisc.setKeyboardRepeatEvents(this.nameField.mouseClicked(mouseX, mouseY, button) ||
-				this.pageField.mouseClicked(mouseX, mouseY, button));
-		super.mouseClicked(mouseX, mouseY, button);
+		MVMisc.setKeyboardRepeatEvents(this.nameField.mouseClicked(click, handled) ||
+				this.pageField.mouseClicked(click, handled));
+		super.mouseClicked(click, handled);
 		return true;
 	}
 	

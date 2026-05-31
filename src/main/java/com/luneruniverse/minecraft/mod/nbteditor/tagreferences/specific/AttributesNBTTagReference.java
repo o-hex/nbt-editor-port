@@ -15,7 +15,9 @@ import com.luneruniverse.minecraft.mod.nbteditor.tagreferences.specific.data.Att
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.util.Uuids;
 
 public class AttributesNBTTagReference implements TagReference<List<AttributeData>, NbtCompound> {
 	
@@ -65,44 +67,71 @@ public class AttributesNBTTagReference implements TagReference<List<AttributeDat
 		this.layout = layout;
 	}
 	
+	// Helper method to check if NBT contains UUID stored as int array
+	private static boolean containsUuid(NbtCompound nbt, String key) {
+		return nbt.contains(key) && nbt.get(key).getType() == NbtElement.INT_ARRAY_TYPE;
+	}
+
+	// Helper method to get UUID from int array
+	private static UUID getUuid(NbtCompound nbt, String key) {
+		return nbt.getIntArray(key).map(Uuids::toUuid).orElse(null);
+	}
+
+	// Helper method to convert UUID to int array
+	private static int[] uuidToIntArray(UUID uuid) {
+		long most = uuid.getMostSignificantBits();
+		long least = uuid.getLeastSignificantBits();
+		return new int[] {
+			(int) (most >> 32),
+			(int) most,
+			(int) (least >> 32),
+			(int) least
+		};
+	}
+
+	// Helper method to put UUID as int array
+	private static void putUuid(NbtCompound nbt, String key, UUID uuid) {
+		nbt.put(key, new NbtIntArray(uuidToIntArray(uuid)));
+	}
+
 	@Override
 	public List<AttributeData> get(NbtCompound object) {
-		NbtList attributesNbt = object.getList(layout.getAttributeListTag(), NbtElement.COMPOUND_TYPE);
+		NbtList attributesNbt = object.getList(layout.getAttributeListTag()).orElse(new NbtList());
 		List<AttributeData> output = new ArrayList<>();
 		for (NbtElement attributeNbtElement : attributesNbt) {
 			NbtCompound attributeNbt = (NbtCompound) attributeNbtElement;
-			
+
 			EntityAttribute attribute = MVRegistry.ATTRIBUTE.get(IdentifierInst.of(
-					attributeNbt.getString(layout.getAttributeNameTag())));
+					attributeNbt.getString(layout.getAttributeNameTag()).orElse("")));
 			if (attribute == null)
 				continue;
-			
-			if (!attributeNbt.contains(layout.getAmountTag(), NbtElement.NUMBER_TYPE))
+
+			if (!(attributeNbt.contains(layout.getAmountTag()) && attributeNbt.get(layout.getAmountTag()).getType() == NbtElement.DOUBLE_TYPE))
 				continue;
-			double value = attributeNbt.getDouble(layout.getAmountTag());
-			
+			double value = attributeNbt.getDouble(layout.getAmountTag()).orElse(0.0);
+
 			if (layout.isModifiers()) {
-				if (!attributeNbt.contains("Operation", NbtElement.NUMBER_TYPE))
+				if (!(attributeNbt.contains("Operation") && attributeNbt.get("Operation").getType() == NbtElement.INT_TYPE))
 					continue;
-				int operation = attributeNbt.getInt("Operation");
+				int operation = attributeNbt.getInt("Operation").orElse(0);
 				if (operation < 0 || operation >= Operation.values().length)
 					continue;
-				
+
 				Slot slot = Slot.ANY;
-				if (attributeNbt.contains("Slot", NbtElement.STRING_TYPE)) {
+				if (attributeNbt.contains("Slot") && attributeNbt.get("Slot").getType() == NbtElement.STRING_TYPE) {
 					try {
-						slot = Slot.valueOf(attributeNbt.getString("Slot").toUpperCase());
+						slot = Slot.valueOf(attributeNbt.getString("Slot").orElse("").toUpperCase());
 					} catch (IllegalArgumentException e) {
 						continue;
 					}
 					if (slot.isOnlyForComponents())
 						continue;
 				}
-				
-				if (!attributeNbt.containsUuid("UUID"))
+
+				if (!containsUuid(attributeNbt, "UUID"))
 					continue;
-				UUID uuid = attributeNbt.getUuid("UUID");
-				
+				UUID uuid = getUuid(attributeNbt, "UUID");
+
 				output.add(new AttributeData(attribute, value, Operation.values()[operation], slot, new AttributeModifierId(uuid)));
 			} else
 				output.add(new AttributeData(attribute, value));
@@ -124,14 +153,14 @@ public class AttributesNBTTagReference implements TagReference<List<AttributeDat
 			attributeNbt.putDouble(layout.getAmountTag(), attribute.value());
 			
 			if (layout.isModifiers()) {
-				attributeNbt.putString("Name", attributeNbt.getString("AttributeName"));
+				attributeNbt.putString("Name", attributeNbt.getString("AttributeName").orElse(""));
 				attributeNbt.putInt("Operation", attribute.modifierData().get().operation().ordinal());
 				if (attribute.modifierData().get().slot() != Slot.ANY) {
 					if (attribute.modifierData().get().slot().isOnlyForComponents())
 						throw new IllegalArgumentException("The slot " + attribute.modifierData().get().slot() + " isn't available in this version of Minecraft!");
 					attributeNbt.putString("Slot", attribute.modifierData().get().slot().name().toLowerCase());
 				}
-				attributeNbt.putUuid("UUID", attribute.modifierData().get().id().getUUID());
+				putUuid(attributeNbt, "UUID", attribute.modifierData().get().id().getUUID());
 			}
 			
 			output.add(attributeNbt);

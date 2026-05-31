@@ -3,9 +3,7 @@ package com.luneruniverse.minecraft.mod.nbteditor.tagreferences.general;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Array;
 
-import com.google.gson.JsonParseException;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
-import com.luneruniverse.minecraft.mod.nbteditor.util.TextUtil;
 
 import net.minecraft.nbt.AbstractNbtList;
 import net.minecraft.nbt.AbstractNbtNumber;
@@ -25,15 +23,28 @@ import net.minecraft.nbt.NbtString;
 import net.minecraft.text.Text;
 
 public class NBTTagReference<T> implements TagReference<T, NbtCompound> {
-	
+
+	// 1.21.11: AbstractNbtList.get(int) removed, use type-specific access
+	private static NbtElement getListElement(AbstractNbtList list, int index) {
+		if (list instanceof NbtList nbtList)
+			return nbtList.get(index);
+		if (list instanceof NbtByteArray arr)
+			return NbtByte.of(arr.getByteArray()[index]);
+		if (list instanceof NbtIntArray arr)
+			return NbtInt.of(arr.getIntArray()[index]);
+		if (list instanceof NbtLongArray arr)
+			return NbtLong.of(arr.getLongArray()[index]);
+		throw new IllegalArgumentException("Unknown list type: " + list.getClass().getName());
+	}
+
 	private static Object deserialize(NbtElement element, Class<?> target) {
 		if (target.isArray()) {
-			if (!(element instanceof AbstractNbtList<?> list))
+			if (!(element instanceof AbstractNbtList list))
 				return Array.newInstance(target.componentType(), 0);
-			
+
 			Object output = Array.newInstance(target.componentType(), list.size());
 			for (int i = 0; i < list.size(); i++)
-				Array.set(output, i, deserialize(list.get(i), target.componentType()));
+				Array.set(output, i, deserialize(getListElement(list, i), target.componentType()));
 			return output;
 		}
 		
@@ -66,14 +77,12 @@ public class NBTTagReference<T> implements TagReference<T, NbtCompound> {
 		}
 		
 		if (target.isAssignableFrom(String.class))
-			return (element instanceof NbtString str ? str.asString() : "");
-		
+			// 1.21.11: asString() returns Optional<String>
+			return (element instanceof NbtString str ? str.asString().orElse("") : "");
+
 		if (target.isAssignableFrom(Text.class)) {
-			try {
-				return (element instanceof NbtString str ? TextUtil.fromJsonSafely(str.asString()) : TextInst.of(""));
-			} catch (JsonParseException e) {
-				return TextInst.of("");
-			}
+			// In 1.21.5+, Text is stored as NBT compound, not JSON string
+			return TextInst.fromNbtElement(element);
 		}
 		
 		throw new IllegalArgumentException("Cannot get " + target.getName() + " from nbt!");
@@ -131,7 +140,8 @@ public class NBTTagReference<T> implements TagReference<T, NbtCompound> {
 			return NbtString.of(((CharSequence) value).toString());
 		
 		if (Text.class.isAssignableFrom(valueType))
-			return NbtString.of(TextInst.toJsonString((Text) value));
+			// In 1.21.5+, Text is stored as NBT compound, not JSON string
+			return TextInst.toNbtElement((Text) value);
 		
 		throw new IllegalArgumentException("Cannot convert " + valueType.getName() + " to nbt!");
 	}

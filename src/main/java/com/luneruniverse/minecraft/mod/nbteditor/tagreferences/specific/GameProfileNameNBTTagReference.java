@@ -11,12 +11,16 @@ public class GameProfileNameNBTTagReference implements TagReference<Optional<Str
 	
 	@Override
 	public Optional<String> get(NbtCompound object) {
-		if (object.contains("SkullOwner", NbtElement.STRING_TYPE))
-			return Optional.of(object.getString("SkullOwner"));
-		if (object.contains("SkullOwner", NbtElement.COMPOUND_TYPE)) {
-			NbtCompound skullOwner = object.getCompound("SkullOwner");
-			if (skullOwner.contains("Name", NbtElement.STRING_TYPE))
-				return Optional.of(skullOwner.getString("Name"));
+		// 1.21.11: contains(String, byte) removed, getString/getCompound return Optional
+		if (object.contains("SkullOwner") && object.get("SkullOwner").getType() == NbtElement.STRING_TYPE)
+			return object.getString("SkullOwner");
+		if (object.contains("SkullOwner") && object.get("SkullOwner").getType() == NbtElement.COMPOUND_TYPE) {
+			Optional<NbtCompound> skullOwnerOpt = object.getCompound("SkullOwner");
+			if (skullOwnerOpt.isEmpty())
+				return Optional.empty();
+			NbtCompound skullOwner = skullOwnerOpt.get();
+			if (skullOwner.contains("Name") && skullOwner.get("Name").getType() == NbtElement.STRING_TYPE)
+				return skullOwner.getString("Name");
 			return Optional.empty();
 		}
 		return Optional.empty();
