@@ -284,7 +284,41 @@ public class ClientChestScreen extends ClientHandledScreen {
 	protected void onMouseClick(Slot slot, int slotId, int button, SlotActionType actionType) {
 		if (navigationClicked)
 			return;
-		
+
+		// In non-creative modes, prevent server desync by restricting inventory interactions
+		if (!MainUtil.client.interactionManager.getCurrentGameMode().isCreative()) {
+			if (slot != null && slot.inventory == MainUtil.client.player.getInventory()) {
+				// Clicking player inventory slot - close item into cursor to prevent desync
+				// Don't allow picking up items from player inventory
+				if (actionType == SlotActionType.PICKUP || actionType == SlotActionType.QUICK_MOVE ||
+					actionType == SlotActionType.CLONE || actionType == SlotActionType.THROW) {
+					return; // Block these actions on player inventory
+				}
+			}
+
+			// When placing items INTO player inventory from cursor
+			if (slot != null && slot.inventory == MainUtil.client.player.getInventory() &&
+				!handler.getCursorStack().isEmpty() && actionType == SlotActionType.PICKUP) {
+				// Allow placing but only client-side (don't sync to server)
+				ItemStack cursor = handler.getCursorStack();
+				ItemStack slotStack = slot.getStack();
+
+				if (slotStack.isEmpty()) {
+					slot.setStackNoCallbacks(cursor.copy());
+					handler.setCursorStack(ItemStack.EMPTY);
+				} else if (ItemStack.areItemsAndComponentsEqual(cursor, slotStack)) {
+					int space = slotStack.getMaxCount() - slotStack.getCount();
+					int toAdd = Math.min(space, cursor.getCount());
+					slotStack.setCount(slotStack.getCount() + toAdd);
+					cursor.setCount(cursor.getCount() - toAdd);
+					if (cursor.isEmpty())
+						handler.setCursorStack(ItemStack.EMPTY);
+				}
+				onChange();
+				return;
+			}
+		}
+
 		super.onMouseClick(slot, slotId, button, actionType);
 	}
 	@Override
