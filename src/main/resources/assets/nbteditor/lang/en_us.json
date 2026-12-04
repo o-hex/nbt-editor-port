@@ -615,5 +615,11 @@
 	"nbteditor.hdb.category.humanoid": "humanoid",
 	"nbteditor.hdb.category.miscellaneous": "miscellaneous",
 	"nbteditor.hdb.category.monsters": "monsters",
-	"nbteditor.hdb.category.plants": "plants"
+	"nbteditor.hdb.category.plants": "plants",
+	
+	"nbteditor.appearance": "Appearance",
+	"nbteditor.gear": "Gear & Wearables",
+	"nbteditor.combat": "Combat",
+	"nbteditor.consumable": "Consumable & Food",
+	"nbteditor.tool": "Tool"
 }

@@ -57,6 +57,11 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 		addFactory("nbteditor.enchantments", EnchantmentsScreen::new, ItemReference.class);
 		addFactory("nbteditor.attributes", AttributesCommand.ATTRIBUTES_FILTER, AttributesScreen::new);
 		addFactory("nbteditor.block_states", BlockStatesCommand.BLOCK_FILTER, BlockStatesScreen::new);
+		addFactory("nbteditor.appearance", AppearanceScreen::new, ItemReference.class);
+		addFactory("nbteditor.gear", GearScreen::new, ItemReference.class);
+		addFactory("nbteditor.combat", CombatScreen::new, ItemReference.class);
+		addFactory("nbteditor.consumable", ConsumableScreen::new, ItemReference.class);
+		addFactory("nbteditor.tool", ToolScreen::new, ItemReference.class);
 	}
 	
 	private final ConfigCategory config;

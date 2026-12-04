@@ -32,7 +32,15 @@ public class FactoryCommand extends ClientCommandGroup {
 				new UnbreakableCommand())));
 		
 		Version.newSwitch()
-				.range("1.20.5", null, () -> getChildren().add(new MaxStackSizeCommand()))
+				.range("1.20.5", null, () -> {
+					getChildren().add(new MaxStackSizeCommand());
+					getChildren().add(new AppearanceCommand());
+					getChildren().add(new GearCommand());
+					getChildren().add(new CombatCommand());
+					getChildren().add(new ConsumableCommand());
+					getChildren().add(new ToolCommand());
+					getChildren().add(new StripCommand());
+				})
 				.range(null, "1.20.4", () -> {})
 				.run();
 	}
