@@ -39,6 +39,7 @@ public class FactoryCommand extends ClientCommandGroup {
 					getChildren().add(new CombatCommand());
 					getChildren().add(new ConsumableCommand());
 					getChildren().add(new ToolCommand());
+					getChildren().add(new EntityCommand());
 					getChildren().add(new StripCommand());
 				})
 				.range(null, "1.20.4", () -> {})

@@ -621,5 +621,6 @@
 	"nbteditor.gear": "Gear & Wearables",
 	"nbteditor.combat": "Combat",
 	"nbteditor.consumable": "Consumable & Food",
-	"nbteditor.tool": "Tool"
+	"nbteditor.tool": "Tool",
+	"nbteditor.entity": "Entity & Spawn Egg"
 }

@@ -3,8 +3,12 @@ package com.luneruniverse.minecraft.mod.nbteditor.screens.containers;
 import org.lwjgl.glfw.GLFW;
 
 import com.luneruniverse.minecraft.mod.nbteditor.NBTEditorClient;
+import com.luneruniverse.minecraft.mod.nbteditor.containers.ArmorHandsContainerIO;
 import com.luneruniverse.minecraft.mod.nbteditor.containers.ContainerIO;
+import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalEntity;
+import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalNBT;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVTooltip;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
@@ -16,11 +20,16 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.factories.LocalFactoryS
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
 import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.SpawnEggItem;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
 public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	
@@ -38,6 +47,7 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	private final NBTReference<L> ref;
 	private final L localNBT;
 	private final int numSlots;
+	private final boolean equipmentContainer;
 	private boolean saved;
 	
 	private boolean navigationClicked;
@@ -50,6 +60,9 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 		this.ref = ref;
 		this.localNBT = LocalNBT.copy(ref.getLocalNBT());
 		this.numSlots = ContainerIO.getMaxSize(localNBT);
+		this.equipmentContainer = this.numSlots == ArmorHandsContainerIO.SLOT_KEYS.length &&
+				(localNBT instanceof LocalEntity || (localNBT instanceof LocalItem li &&
+						(li.getItem() instanceof SpawnEggItem || li.getItem() == Items.ARMOR_STAND)));
 		this.saved = true;
 		
 		ItemStack[] contents = ContainerIO.read(localNBT);
@@ -82,6 +95,35 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	@Override
 	protected Text getRenderedTitle() {
 		return saved ? title : unsavedTitle;
+	}
+
+	@Override
+	protected void drawForeground(MatrixStack matrices, int mouseX, int mouseY) {
+		super.drawForeground(matrices, mouseX, mouseY);
+		if (equipmentContainer) {
+			for (int i = 0; i < ArmorHandsContainerIO.SLOT_SHORT.length; i++) {
+				Slot slot = handler.getSlot(i);
+				if (slot.getStack().isEmpty()) {
+					String badge = ArmorHandsContainerIO.SLOT_SHORT[i];
+					int tw = textRenderer.getWidth(badge);
+					MVDrawableHelper.drawTextWithoutShadow(matrices, textRenderer, TextInst.of(badge),
+							slot.x + (16 - tw) / 2, slot.y + 4, 0xFF707070);
+				}
+			}
+		}
+	}
+
+	@Override
+	protected void drawMouseoverTooltip(DrawContext context, int mouseX, int mouseY) {
+		super.drawMouseoverTooltip(context, mouseX, mouseY);
+		if (equipmentContainer && focusedSlot != null && focusedSlot.inventory == this.handler.getInventory()) {
+			int idx = focusedSlot.getIndex();
+			if (idx >= 0 && idx < ArmorHandsContainerIO.SLOT_NAMES.length && focusedSlot.getStack().isEmpty()) {
+				context.drawTooltip(textRenderer,
+						TextInst.literal("Equipment Slot: " + ArmorHandsContainerIO.SLOT_NAMES[idx]).formatted(Formatting.GOLD),
+						mouseX, mouseY);
+			}
+		}
 	}
 	
 	@Override

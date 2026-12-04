@@ -230,7 +230,8 @@ public abstract class LocalEditorScreen<L extends LocalNBT> extends OverlaySuppo
 				if (!value || save())
 					onClose.run();
 			}, TextInst.translatable("nbteditor.editor.unsaved.title"), TextInst.translatable("nbteditor.editor.unsaved.desc"),
-					TextInst.translatable("nbteditor.editor.unsaved.yes"), TextInst.translatable("nbteditor.editor.unsaved.no")));
+					TextInst.translatable("nbteditor.editor.unsaved.yes"), TextInst.translatable("nbteditor.editor.unsaved.no"))
+					.setOnCancel(() -> client.setScreen(this)));
 		}
 	}
 	
