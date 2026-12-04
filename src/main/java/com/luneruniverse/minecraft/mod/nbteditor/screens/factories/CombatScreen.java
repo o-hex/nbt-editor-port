@@ -140,9 +140,9 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 
 		Runnable syncRange = () -> {
 			if (updating) return;
-			float min = minReach.getValidValue().floatValue();
-			float max = maxReach.getValidValue().floatValue();
-			float margin = hitboxMargin.getValidValue().floatValue();
+			float min = Math.max(0.0f, minReach.getValidValue().floatValue());
+			float max = Math.max(min, maxReach.getValidValue().floatValue());
+			float margin = Math.max(0.0f, hitboxMargin.getValidValue().floatValue());
 			localNBT.getEditableItem().set(DataComponentTypes.ATTACK_RANGE, new AttackRangeComponent(min, max, min, max, margin, 1.0f));
 			checkSave();
 		};
@@ -163,7 +163,7 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 				localNBT.getEditableItem().remove(DataComponentTypes.SWING_ANIMATION);
 			else
 				localNBT.getEditableItem().set(DataComponentTypes.SWING_ANIMATION,
-						new SwingAnimationComponent(SWING_MAP.get(v), swingDur.getValidValue()));
+						new SwingAnimationComponent(SWING_MAP.get(v), Math.max(1, swingDur.getValidValue())));
 			checkSave();
 		};
 		swingDrop.addValueListener(src -> syncSwing.run());

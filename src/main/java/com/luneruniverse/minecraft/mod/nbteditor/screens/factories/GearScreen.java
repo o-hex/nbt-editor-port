@@ -170,10 +170,15 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			int v = src.getValidValue();
 			ItemStack stack = localNBT.getEditableItem();
-			stack.set(DataComponentTypes.MAX_STACK_SIZE, 1);
-			if (stack.getCount() > 1)
-				stack.setCount(1);
-			stack.set(DataComponentTypes.MAX_DAMAGE, v);
+			if (v < 1) {
+				stack.remove(DataComponentTypes.MAX_DAMAGE);
+				stack.remove(DataComponentTypes.DAMAGE);
+			} else {
+				stack.set(DataComponentTypes.MAX_STACK_SIZE, 1);
+				if (stack.getCount() > 1)
+					stack.setCount(1);
+				stack.set(DataComponentTypes.MAX_DAMAGE, v);
+			}
 			checkSave();
 		});
 
@@ -200,7 +205,11 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		ConfigValueNumber<Integer> enchantable = ConfigValueNumber.forInt(ench == null ? 0 : ench.value(), 0, 1, 100);
 		enchantable.addValueListener(src -> {
 			if (updating) return;
-			localNBT.getEditableItem().set(DataComponentTypes.ENCHANTABLE, new EnchantableComponent(src.getValidValue()));
+			int v = src.getValidValue();
+			if (v < 1)
+				localNBT.getEditableItem().remove(DataComponentTypes.ENCHANTABLE);
+			else
+				localNBT.getEditableItem().set(DataComponentTypes.ENCHANTABLE, new EnchantableComponent(v));
 			checkSave();
 		});
 

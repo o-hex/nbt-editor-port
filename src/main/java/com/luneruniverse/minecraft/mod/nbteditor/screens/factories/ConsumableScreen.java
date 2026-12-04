@@ -125,6 +125,11 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		Runnable syncCooldown = () -> {
 			if (updating) return;
 			float sec = cooldown.getValidValue().floatValue();
+			if (sec <= 0.0f) {
+				localNBT.getEditableItem().remove(DataComponentTypes.USE_COOLDOWN);
+				checkSave();
+				return;
+			}
 			String grp = cdGroup.getValidValue().trim();
 			Optional<Identifier> grpId = Optional.empty();
 			if (!grp.isEmpty()) {
@@ -136,7 +141,11 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			checkSave();
 		};
 		cooldown.addValueListener(src -> syncCooldown.run());
-		cdGroup.addValueListener(src -> syncCooldown.run());
+		cdGroup.addValueListener(src -> {
+			if (updating) return;
+			if (cooldown.getValidValue().floatValue() > 0.0f)
+				syncCooldown.run();
+		});
 
 		remItem.addValueListener(src -> {
 			if (updating) return;
