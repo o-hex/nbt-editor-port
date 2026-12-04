@@ -53,11 +53,8 @@ public class FancyConfirmScreen extends ConfirmScreen implements IgnoreCloseScre
 		if (parent != null) {
 			Version.newSwitch()
 					.range("1.21.11", null, () -> {
-						// 1.21.11: use Screen.init(width, height)
-						// Parent screen should already have client set from when it was displayed
-						parent.width = width;
-						parent.height = height;
-						Screen_init_dims.get().invoke(parent, width, height);
+						// 1.21.11: Screen.init(int, int) is public
+						parent.init(width, height);
 					})
 					.range(null, "1.21.10", () -> {
 						// In older versions, set fields via reflection and call init()
