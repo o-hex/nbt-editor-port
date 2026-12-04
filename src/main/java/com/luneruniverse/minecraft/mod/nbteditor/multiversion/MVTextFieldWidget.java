@@ -4,11 +4,14 @@ import com.luneruniverse.minecraft.mod.nbteditor.mixin.TextFieldWidgetMixin;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.Tickable;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.math.MatrixStack;
 
 public class MVTextFieldWidget extends TextFieldWidget implements Tickable, MVElement {
+	
+	private static MVTextFieldWidget activeTextField;
 	
 	/**
 	 * The selection highlight doesn't move when {@link MatrixStack#translate(double, double, double)} is called <br />
@@ -88,8 +91,35 @@ public class MVTextFieldWidget extends TextFieldWidget implements Tickable, MVEl
 	}
 	
 	@Override
+	public boolean mouseClicked(Click click, boolean handled) {
+		boolean clicked = !handled && super.mouseClicked(click, handled);
+		if (clicked) {
+			if (activeTextField != null && activeTextField != this)
+				activeTextField.setMultiFocused(false);
+			activeTextField = this;
+		} else if (activeTextField == this) {
+			setMultiFocused(false);
+			activeTextField = null;
+		}
+		return clicked;
+	}
+	@Override
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+		if (!isMultiFocused())
+			return false;
+		return super.mouseDragged(click, deltaX, deltaY);
+	}
+	
+	@Override
 	@Deprecated
 	public void setFocused(boolean focused) {
+		if (focused) {
+			if (activeTextField != null && activeTextField != this)
+				activeTextField.setMultiFocused(false);
+			activeTextField = this;
+		} else if (activeTextField == this) {
+			activeTextField = null;
+		}
 		setMultiFocused(focused);
 	}
 	@Override
