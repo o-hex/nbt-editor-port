@@ -156,8 +156,8 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		});
 
 		// 1. Action bar
-		ConfigBar actions = new ConfigBar();
-		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
+		ConfigBar actionBar = new ConfigBar();
+		actionBar.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
 			updating = true;
 			ItemStack stack = localNBT.getEditableItem();
 			stack.remove(DataComponentTypes.FOOD);
@@ -176,7 +176,7 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			updating = false;
 			checkSave();
 		}));
-		config.setConfigurable("actions", actions);
+		config.setConfigurable("actions", actionBar);
 
 		// 2. Toggles
 		config.setConfigurable("always_eat", new ConfigItem<>(TextInst.of("Can Always Eat"), alwaysEat));
