@@ -17,6 +17,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPane
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueDropdown;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueText;
 
+import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.item.ItemStack;
@@ -33,6 +34,22 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 		RARITY_MAP.put("Epic", Rarity.EPIC);
 	}
 
+	private static <T> void restoreDefault(ItemStack stack, ComponentType<T> type) {
+		T def = stack.getDefaultComponents().get(type);
+		if (def != null)
+			stack.set(type, def);
+		else
+			stack.remove(type);
+	}
+
+	private static String rarityLabel(Rarity r) {
+		if (r == null) return "Default";
+		for (Map.Entry<String, Rarity> e : RARITY_MAP.entrySet()) {
+			if (e.getValue() == r) return e.getKey();
+		}
+		return "Default";
+	}
+
 	private final ConfigCategory config;
 	private ConfigPanel panel;
 	private boolean updating = false;
@@ -43,50 +60,39 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 
 		config = new ConfigCategory(TextInst.of("Appearance"));
 
-		// Dropdowns
 		Boolean glintVal = item.get(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
-		String glintCur = glintVal == null ? "Default" : (glintVal ? "On" : "Off");
-		ConfigValueDropdown<String> glint = ConfigValueDropdown.forList(glintCur, "Default", List.of("Default", "On", "Off"));
+		ConfigValueDropdown<String> glint = ConfigValueDropdown.forList(
+				glintVal == null ? "Default" : (glintVal ? "On" : "Off"), "Default", List.of("Default", "On", "Off"));
 		glint.addValueListener(src -> {
 			if (updating) return;
 			String v = src.getValidValue();
 			if ("Default".equals(v))
-				localNBT.getEditableItem().remove(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
 			else
 				localNBT.getEditableItem().set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, "On".equals(v));
 			checkSave();
 		});
 
-		Rarity rarityVal = item.get(DataComponentTypes.RARITY);
-		String rarityCur = "Default";
-		if (rarityVal != null) {
-			for (Map.Entry<String, Rarity> e : RARITY_MAP.entrySet()) {
-				if (e.getValue() == rarityVal) {
-					rarityCur = e.getKey();
-					break;
-				}
-			}
-		}
-		ConfigValueDropdown<String> rarity = ConfigValueDropdown.forList(rarityCur, "Default",
+		ConfigValueDropdown<String> rarity = ConfigValueDropdown.forList(
+				rarityLabel(item.get(DataComponentTypes.RARITY)), "Default",
 				List.of("Default", "Common", "Uncommon", "Rare", "Epic"));
 		rarity.addValueListener(src -> {
 			if (updating) return;
 			String v = src.getValidValue();
 			if ("Default".equals(v))
-				localNBT.getEditableItem().remove(DataComponentTypes.RARITY);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.RARITY);
 			else
 				localNBT.getEditableItem().set(DataComponentTypes.RARITY, RARITY_MAP.get(v));
 			checkSave();
 		});
 
-		// Text fields
 		Identifier modelId = item.get(DataComponentTypes.ITEM_MODEL);
 		ConfigValueText model = new ConfigValueText(200, modelId == null ? "" : modelId.toString(), "minecraft:diamond_sword");
 		model.addValueListener(src -> {
 			if (updating) return;
 			String raw = src.getValidValue().trim();
 			if (raw.isEmpty()) {
-				localNBT.getEditableItem().remove(DataComponentTypes.ITEM_MODEL);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ITEM_MODEL);
 				checkSave();
 			} else {
 				try {
@@ -102,7 +108,7 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			String raw = src.getValidValue().trim();
 			if (raw.isEmpty()) {
-				localNBT.getEditableItem().remove(DataComponentTypes.DYED_COLOR);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.DYED_COLOR);
 				checkSave();
 			} else {
 				String hex = raw.startsWith("#") ? raw.substring(1) : raw;
@@ -120,7 +126,7 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			String raw = src.getValidValue().trim();
 			if (raw.isEmpty()) {
-				localNBT.getEditableItem().remove(DataComponentTypes.TOOLTIP_STYLE);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOLTIP_STYLE);
 				checkSave();
 			} else {
 				try {
@@ -130,23 +136,32 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			}
 		});
 
+		Runnable refreshUI = () -> {
+			updating = true;
+			ItemStack s = localNBT.getEditableItem();
+			Boolean g = s.get(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
+			glint.setValue(g == null ? "Default" : (g ? "On" : "Off"));
+			rarity.setValue(rarityLabel(s.get(DataComponentTypes.RARITY)));
+			Identifier m = s.get(DataComponentTypes.ITEM_MODEL);
+			model.setValue(m == null ? "" : m.toString());
+			DyedColorComponent d = s.get(DataComponentTypes.DYED_COLOR);
+			dyeHex.setValue(d == null ? "" : String.format("#%06X", d.rgb() & 0xFFFFFF));
+			Identifier ts = s.get(DataComponentTypes.TOOLTIP_STYLE);
+			tooltipStyle.setValue(ts == null ? "" : ts.toString());
+			updating = false;
+			checkSave();
+		};
+
 		// 1. Action bar
 		ConfigBar actions = new ConfigBar();
 		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
-			updating = true;
 			ItemStack stack = localNBT.getEditableItem();
-			stack.remove(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
-			stack.remove(DataComponentTypes.RARITY);
-			stack.remove(DataComponentTypes.ITEM_MODEL);
-			stack.remove(DataComponentTypes.DYED_COLOR);
-			stack.remove(DataComponentTypes.TOOLTIP_STYLE);
-			glint.setValue("Default");
-			rarity.setValue("Default");
-			model.setValue("");
-			dyeHex.setValue("");
-			tooltipStyle.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(stack, DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE);
+			restoreDefault(stack, DataComponentTypes.RARITY);
+			restoreDefault(stack, DataComponentTypes.ITEM_MODEL);
+			restoreDefault(stack, DataComponentTypes.DYED_COLOR);
+			restoreDefault(stack, DataComponentTypes.TOOLTIP_STYLE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actions);
 
@@ -156,25 +171,16 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 
 		// 3. Text fields with Default buttons
 		config.setConfigurable("model", withDefault("Item Model ID", model, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.ITEM_MODEL);
-			model.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ITEM_MODEL);
+			refreshUI.run();
 		}));
 		config.setConfigurable("dyecolor", withDefault("Dye Color (#RRGGBB)", dyeHex, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.DYED_COLOR);
-			dyeHex.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.DYED_COLOR);
+			refreshUI.run();
 		}));
 		config.setConfigurable("tooltipstyle", withDefault("Tooltip Style ID", tooltipStyle, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.TOOLTIP_STYLE);
-			tooltipStyle.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOLTIP_STYLE);
+			refreshUI.run();
 		}));
 	}
 

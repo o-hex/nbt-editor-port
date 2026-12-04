@@ -23,6 +23,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValu
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueNumber;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueText;
 
+import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.ConsumableComponents;
@@ -42,6 +43,14 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 	static {
 		for (UseAction a : UseAction.values())
 			ACTION_MAP.put(titleCase(a.name()), a);
+	}
+
+	private static <T> void restoreDefault(ItemStack stack, ComponentType<T> type) {
+		T def = stack.getDefaultComponents().get(type);
+		if (def != null)
+			stack.set(type, def);
+		else
+			stack.remove(type);
 	}
 
 	private static String titleCase(String raw) {
@@ -76,8 +85,8 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 
 		// Dropdown
 		List<String> actions = new ArrayList<>(ACTION_MAP.keySet());
-		String curAction = cons == null ? "Eat" : titleCase(cons.useAction().name());
-		ConfigValueDropdown<String> actionDrop = ConfigValueDropdown.forList(curAction, "Eat", actions);
+		ConfigValueDropdown<String> actionDrop = ConfigValueDropdown.forList(
+				cons == null ? "Eat" : titleCase(cons.useAction().name()), "Eat", actions);
 
 		// Number & text fields
 		ConfigValueNumber<Integer> nutrition = ConfigValueNumber.forInt(food == null ? 0 : food.nutrition(), 0, 0, 100);
@@ -151,7 +160,7 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			String raw = src.getValidValue().trim();
 			if (raw.isEmpty()) {
-				localNBT.getEditableItem().remove(DataComponentTypes.USE_REMAINDER);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_REMAINDER);
 				checkSave();
 			} else {
 				try {
@@ -164,26 +173,35 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			}
 		});
 
+		Runnable refreshUI = () -> {
+			updating = true;
+			ItemStack s = localNBT.getEditableItem();
+			FoodComponent f = s.get(DataComponentTypes.FOOD);
+			ConsumableComponent c = s.get(DataComponentTypes.CONSUMABLE);
+			UseCooldownComponent u = s.get(DataComponentTypes.USE_COOLDOWN);
+			UseRemainderComponent r = s.get(DataComponentTypes.USE_REMAINDER);
+			alwaysEat.setValue(f != null && f.canAlwaysEat());
+			particles.setValue(c == null || c.hasConsumeParticles());
+			actionDrop.setValue(c == null ? "Eat" : titleCase(c.useAction().name()));
+			nutrition.setValue(f == null ? 0 : f.nutrition());
+			saturation.setValue(f == null ? 0.0 : (double) f.saturation());
+			consumeSec.setValue(c == null ? 1.6 : (double) c.consumeSeconds());
+			cooldown.setValue(u == null ? 0.0 : (double) u.seconds());
+			cdGroup.setValue((u != null && u.cooldownGroup().isPresent()) ? u.cooldownGroup().get().toString() : "");
+			remItem.setValue(r == null ? "" : Registries.ITEM.getId(r.convertInto().getItem()).toString());
+			updating = false;
+			checkSave();
+		};
+
 		// 1. Action bar
 		ConfigBar actionBar = new ConfigBar();
 		actionBar.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
-			updating = true;
 			ItemStack stack = localNBT.getEditableItem();
-			stack.remove(DataComponentTypes.FOOD);
-			stack.remove(DataComponentTypes.CONSUMABLE);
-			stack.remove(DataComponentTypes.USE_COOLDOWN);
-			stack.remove(DataComponentTypes.USE_REMAINDER);
-			alwaysEat.setValue(false);
-			particles.setValue(true);
-			actionDrop.setValue("Eat");
-			nutrition.setValue(0);
-			saturation.setValue(0.0);
-			consumeSec.setValue(1.6);
-			cooldown.setValue(0.0);
-			cdGroup.setValue("");
-			remItem.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(stack, DataComponentTypes.FOOD);
+			restoreDefault(stack, DataComponentTypes.CONSUMABLE);
+			restoreDefault(stack, DataComponentTypes.USE_COOLDOWN);
+			restoreDefault(stack, DataComponentTypes.USE_REMAINDER);
+			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actionBar);
 
@@ -196,39 +214,20 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 
 		// 4. Number & Text fields with Default buttons
 		config.setConfigurable("nutrition", withDefault("Food Nutrition", nutrition, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.FOOD);
-			nutrition.setValue(0);
-			saturation.setValue(0.0);
-			alwaysEat.setValue(false);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD);
+			refreshUI.run();
 		}));
 		config.setConfigurable("saturation", withDefault("Food Saturation", saturation, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.FOOD);
-			nutrition.setValue(0);
-			saturation.setValue(0.0);
-			alwaysEat.setValue(false);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD);
+			refreshUI.run();
 		}));
 		config.setConfigurable("consume_sec", withDefault("Consume Time (sec)", consumeSec, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.CONSUMABLE);
-			consumeSec.setValue(1.6);
-			actionDrop.setValue("Eat");
-			particles.setValue(true);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.CONSUMABLE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("cooldown", withDefault("Use Cooldown (sec)", cooldown, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.USE_COOLDOWN);
-			cooldown.setValue(0.0);
-			cdGroup.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_COOLDOWN);
+			refreshUI.run();
 		}));
 		config.setConfigurable("cd_group", withDefault("Cooldown Group ID", cdGroup, () -> {
 			updating = true;
@@ -238,11 +237,8 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 				syncCooldown.run();
 		}));
 		config.setConfigurable("remainder", withDefault("Use Remainder Item ID", remItem, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.USE_REMAINDER);
-			remItem.setValue("");
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_REMAINDER);
+			refreshUI.run();
 		}));
 	}
 

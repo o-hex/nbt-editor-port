@@ -19,6 +19,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValu
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueDropdown;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueNumber;
 
+import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttackRangeComponent;
 import net.minecraft.component.type.BlocksAttacksComponent;
@@ -37,6 +38,22 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 		SWING_MAP.put("Whack", SwingAnimationType.WHACK);
 		SWING_MAP.put("Stab", SwingAnimationType.STAB);
 		SWING_MAP.put("None", SwingAnimationType.NONE);
+	}
+
+	private static <T> void restoreDefault(ItemStack stack, ComponentType<T> type) {
+		T def = stack.getDefaultComponents().get(type);
+		if (def != null)
+			stack.set(type, def);
+		else
+			stack.remove(type);
+	}
+
+	private static String swingLabel(SwingAnimationComponent swing) {
+		if (swing == null) return "Default";
+		for (Map.Entry<String, SwingAnimationType> e : SWING_MAP.entrySet()) {
+			if (e.getValue() == swing.type()) return e.getKey();
+		}
+		return "Default";
 	}
 
 	private final ConfigCategory config;
@@ -67,17 +84,8 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 		ConfigValueBoolean intangible = new ConfigValueBoolean(item.contains(DataComponentTypes.INTANGIBLE_PROJECTILE), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
 
 		// Dropdown
-		String curSwing = "Default";
-		if (swing != null) {
-			for (Map.Entry<String, SwingAnimationType> e : SWING_MAP.entrySet()) {
-				if (e.getValue() == swing.type()) {
-					curSwing = e.getKey();
-					break;
-				}
-			}
-		}
-		ConfigValueDropdown<String> swingDrop = ConfigValueDropdown.forList(curSwing, "Default",
-				List.of("Default", "Whack", "Stab", "None"));
+		ConfigValueDropdown<String> swingDrop = ConfigValueDropdown.forList(
+				swingLabel(swing), "Default", List.of("Default", "Whack", "Stab", "None"));
 
 		// Number fields
 		ConfigValueNumber<Integer> dmgPerAttack = ConfigValueNumber.forInt(weapon == null ? 1 : weapon.itemDamagePerAttack(), 1, 0, 1000);
@@ -160,7 +168,7 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			String v = swingDrop.getValidValue();
 			if ("Default".equals(v))
-				localNBT.getEditableItem().remove(DataComponentTypes.SWING_ANIMATION);
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.SWING_ANIMATION);
 			else
 				localNBT.getEditableItem().set(DataComponentTypes.SWING_ANIMATION,
 						new SwingAnimationComponent(SWING_MAP.get(v), Math.max(1, swingDur.getValidValue())));
@@ -196,38 +204,51 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 			checkSave();
 		});
 
+		Runnable refreshUI = () -> {
+			updating = true;
+			ItemStack s = localNBT.getEditableItem();
+			WeaponComponent w = s.get(DataComponentTypes.WEAPON);
+			BlocksAttacksComponent b = s.get(DataComponentTypes.BLOCKS_ATTACKS);
+			AttackRangeComponent r = s.get(DataComponentTypes.ATTACK_RANGE);
+			Float mc = s.get(DataComponentTypes.MINIMUM_ATTACK_CHARGE);
+			PiercingWeaponComponent p = s.get(DataComponentTypes.PIERCING_WEAPON);
+			SwingAnimationComponent sw = s.get(DataComponentTypes.SWING_ANIMATION);
+			UseEffectsComponent u = s.get(DataComponentTypes.USE_EFFECTS);
+
+			shieldToggle.setValue(b != null);
+			piercing.setValue(p != null);
+			pierceKb.setValue(p == null || p.dealsKnockback());
+			pierceDismount.setValue(p != null && p.dismounts());
+			sprintUse.setValue(u != null && u.canSprint());
+			interactVib.setValue(u == null || u.interactVibrations());
+			intangible.setValue(s.contains(DataComponentTypes.INTANGIBLE_PROJECTILE));
+			swingDrop.setValue(swingLabel(sw));
+			dmgPerAttack.setValue(w == null ? 1 : w.itemDamagePerAttack());
+			shieldDisable.setValue(w == null ? 0.0 : (double) w.disableBlockingForSeconds());
+			blockDelay.setValue(b == null ? 0.25 : (double) b.blockDelaySeconds());
+			maxReach.setValue(r == null ? 3.0 : (double) r.maxRange());
+			minReach.setValue(r == null ? 0.0 : (double) r.minRange());
+			hitboxMargin.setValue(r == null ? 0.3 : (double) r.hitboxMargin());
+			minCharge.setValue(mc == null ? 0.0 : (double) mc);
+			swingDur.setValue(sw == null ? 6 : sw.duration());
+			useSpeed.setValue(u == null ? 0.2 : (double) u.speedMultiplier());
+			updating = false;
+			checkSave();
+		};
+
 		// 1. Action bar
 		ConfigBar actions = new ConfigBar();
 		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
-			updating = true;
 			ItemStack stack = localNBT.getEditableItem();
-			stack.remove(DataComponentTypes.WEAPON);
-			stack.remove(DataComponentTypes.BLOCKS_ATTACKS);
-			stack.remove(DataComponentTypes.ATTACK_RANGE);
-			stack.remove(DataComponentTypes.MINIMUM_ATTACK_CHARGE);
-			stack.remove(DataComponentTypes.PIERCING_WEAPON);
-			stack.remove(DataComponentTypes.SWING_ANIMATION);
-			stack.remove(DataComponentTypes.USE_EFFECTS);
-			stack.remove(DataComponentTypes.INTANGIBLE_PROJECTILE);
-			shieldToggle.setValue(false);
-			piercing.setValue(false);
-			pierceKb.setValue(true);
-			pierceDismount.setValue(false);
-			sprintUse.setValue(false);
-			interactVib.setValue(true);
-			intangible.setValue(false);
-			swingDrop.setValue("Default");
-			dmgPerAttack.setValue(1);
-			shieldDisable.setValue(0.0);
-			blockDelay.setValue(0.25);
-			maxReach.setValue(3.0);
-			minReach.setValue(0.0);
-			hitboxMargin.setValue(0.3);
-			minCharge.setValue(0.0);
-			swingDur.setValue(6);
-			useSpeed.setValue(0.2);
-			updating = false;
-			checkSave();
+			restoreDefault(stack, DataComponentTypes.WEAPON);
+			restoreDefault(stack, DataComponentTypes.BLOCKS_ATTACKS);
+			restoreDefault(stack, DataComponentTypes.ATTACK_RANGE);
+			restoreDefault(stack, DataComponentTypes.MINIMUM_ATTACK_CHARGE);
+			restoreDefault(stack, DataComponentTypes.PIERCING_WEAPON);
+			restoreDefault(stack, DataComponentTypes.SWING_ANIMATION);
+			restoreDefault(stack, DataComponentTypes.USE_EFFECTS);
+			restoreDefault(stack, DataComponentTypes.INTANGIBLE_PROJECTILE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actions);
 
@@ -245,79 +266,40 @@ public class CombatScreen extends LocalEditorScreen<LocalItem> {
 
 		// 4. Number fields with Default buttons
 		config.setConfigurable("dmg_per_attack", withDefault("Weapon: Damage Per Attack", dmgPerAttack, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.WEAPON);
-			dmgPerAttack.setValue(1);
-			shieldDisable.setValue(0.0);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.WEAPON);
+			refreshUI.run();
 		}));
 		config.setConfigurable("shield_disable", withDefault("Weapon: Shield Disable (sec)", shieldDisable, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.WEAPON);
-			dmgPerAttack.setValue(1);
-			shieldDisable.setValue(0.0);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.WEAPON);
+			refreshUI.run();
 		}));
 		config.setConfigurable("block_delay", withDefault("Shield: Block Delay (sec)", blockDelay, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.BLOCKS_ATTACKS);
-			shieldToggle.setValue(false);
-			blockDelay.setValue(0.25);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.BLOCKS_ATTACKS);
+			refreshUI.run();
 		}));
 		config.setConfigurable("max_reach", withDefault("Attack: Max Reach", maxReach, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.ATTACK_RANGE);
-			maxReach.setValue(3.0);
-			minReach.setValue(0.0);
-			hitboxMargin.setValue(0.3);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ATTACK_RANGE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("min_reach", withDefault("Attack: Min Reach", minReach, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.ATTACK_RANGE);
-			maxReach.setValue(3.0);
-			minReach.setValue(0.0);
-			hitboxMargin.setValue(0.3);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ATTACK_RANGE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("hitbox_margin", withDefault("Attack: Hitbox Margin", hitboxMargin, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.ATTACK_RANGE);
-			maxReach.setValue(3.0);
-			minReach.setValue(0.0);
-			hitboxMargin.setValue(0.3);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ATTACK_RANGE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("min_charge", withDefault("Min Attack Charge (0..1)", minCharge, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.MINIMUM_ATTACK_CHARGE);
-			minCharge.setValue(0.0);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.MINIMUM_ATTACK_CHARGE);
+			refreshUI.run();
 		}));
 		config.setConfigurable("swing_dur", withDefault("Swing Duration (ticks)", swingDur, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.SWING_ANIMATION);
-			swingDrop.setValue("Default");
-			swingDur.setValue(6);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.SWING_ANIMATION);
+			refreshUI.run();
 		}));
 		config.setConfigurable("use_speed", withDefault("Use Speed Multiplier (0..1)", useSpeed, () -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.USE_EFFECTS);
-			sprintUse.setValue(false);
-			interactVib.setValue(true);
-			useSpeed.setValue(0.2);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_EFFECTS);
+			refreshUI.run();
 		}));
 	}
 

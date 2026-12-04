@@ -15,11 +15,20 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPane
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueBoolean;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueNumber;
 
+import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ToolComponent;
 import net.minecraft.item.ItemStack;
 
 public class ToolScreen extends LocalEditorScreen<LocalItem> {
+
+	private static <T> void restoreDefault(ItemStack stack, ComponentType<T> type) {
+		T def = stack.getDefaultComponents().get(type);
+		if (def != null)
+			stack.set(type, def);
+		else
+			stack.remove(type);
+	}
 
 	private final ConfigCategory config;
 	private ConfigPanel panel;
@@ -49,32 +58,32 @@ public class ToolScreen extends LocalEditorScreen<LocalItem> {
 			ToolComponent prev = stack.get(DataComponentTypes.TOOL);
 			List<ToolComponent.Rule> rules = prev != null ? prev.rules() : List.of();
 			stack.set(DataComponentTypes.TOOL, new ToolComponent(
-					rules, speed.getValidValue().floatValue(), dmgPerBlock.getValidValue(), creativeBreak.getValidValue()));
+					rules, Math.max(0.01f, speed.getValidValue().floatValue()), dmgPerBlock.getValidValue(), creativeBreak.getValidValue()));
 			checkSave();
 		};
 		creativeBreak.addValueListener(src -> syncTool.run());
 		speed.addValueListener(src -> syncTool.run());
 		dmgPerBlock.addValueListener(src -> syncTool.run());
 
+		Runnable refreshUI = () -> {
+			updating = true;
+			ToolComponent t = localNBT.getEditableItem().get(DataComponentTypes.TOOL);
+			speed.setValue(t == null ? 1.0 : (double) t.defaultMiningSpeed());
+			dmgPerBlock.setValue(t == null ? 1 : t.damagePerBlock());
+			creativeBreak.setValue(t == null || t.canDestroyBlocksInCreative());
+			updating = false;
+			checkSave();
+		};
+
 		// 1. Action bar
 		ConfigBar actions = new ConfigBar();
 		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
-			updating = true;
-			localNBT.getEditableItem().remove(DataComponentTypes.TOOL);
-			speed.setValue(1.0);
-			dmgPerBlock.setValue(1);
-			creativeBreak.setValue(true);
-			updating = false;
-			checkSave();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOL);
+			refreshUI.run();
 		}));
 		actions.setConfigurable("instant_preset", new ConfigButton(150, TextInst.of("Preset: Instant Mine"), btn -> {
-			updating = true;
 			localNBT.getEditableItem().set(DataComponentTypes.TOOL, new ToolComponent(List.of(), 9999.0f, 0, true));
-			speed.setValue(9999.0);
-			dmgPerBlock.setValue(0);
-			creativeBreak.setValue(true);
-			updating = false;
-			checkSave();
+			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actions);
 
@@ -83,16 +92,12 @@ public class ToolScreen extends LocalEditorScreen<LocalItem> {
 
 		// 3. Number fields with Default buttons
 		config.setConfigurable("speed", withDefault("Default Mining Speed", speed, () -> {
-			updating = true;
-			speed.setValue(1.0);
-			updating = false;
-			syncTool.run();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOL);
+			refreshUI.run();
 		}));
 		config.setConfigurable("damage_per_block", withDefault("Damage Per Block", dmgPerBlock, () -> {
-			updating = true;
-			dmgPerBlock.setValue(1);
-			updating = false;
-			syncTool.run();
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOL);
+			refreshUI.run();
 		}));
 	}
 
