@@ -89,10 +89,22 @@ public class FancyConfirmScreen extends ConfirmScreen implements IgnoreCloseScre
 	
 	@Override
 	public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-		if (MainUtil.client.world == null)
+		if (MainUtil.client.world == null) {
 			super.renderBackground(context, mouseX, mouseY, delta);
-		else
-			renderInGameBackground(context);
+		} else {
+			context.fill(0, 0, width, height, 0xB8000000);
+		}
+		int cardW = Math.min(width - 32, 360);
+		int cardH = Math.min(height - 32, 150);
+		int x1 = (width - cardW) / 2;
+		int y1 = (height - cardH) / 2;
+		int x2 = x1 + cardW;
+		int y2 = y1 + cardH;
+		context.fill(x1, y1, x2, y2, 0xE8121216);
+		context.fill(x1, y1, x2, y1 + 1, 0xFF3E3E4A);
+		context.fill(x1, y2 - 1, x2, y2, 0xFF3E3E4A);
+		context.fill(x1, y1, x1 + 1, y2, 0xFF3E3E4A);
+		context.fill(x2 - 1, y1, x2, y2, 0xFF3E3E4A);
 	}
 	
 }
