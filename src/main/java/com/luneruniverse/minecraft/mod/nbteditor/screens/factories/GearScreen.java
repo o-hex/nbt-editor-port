@@ -1,13 +1,17 @@
 package com.luneruniverse.minecraft.mod.nbteditor.screens.factories;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.ScreenTexts;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.ItemReference;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.LocalEditorScreen;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigBar;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigButton;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigCategory;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigItem;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPanel;
@@ -21,14 +25,43 @@ import net.minecraft.component.type.DeathProtectionComponent;
 import net.minecraft.component.type.EnchantableComponent;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.damage.DamageType;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Unit;
 
 public class GearScreen extends LocalEditorScreen<LocalItem> {
 
+	private static final Map<String, EquipmentSlot> SLOT_MAP = new LinkedHashMap<>();
+	private static final Map<String, TagKey<DamageType>> RESIST_MAP = new LinkedHashMap<>();
+	static {
+		for (EquipmentSlot s : EquipmentSlot.values())
+			SLOT_MAP.put(titleCase(s.name()), s);
+		RESIST_MAP.put("Fire", DamageTypeTags.IS_FIRE);
+		RESIST_MAP.put("Explosion", DamageTypeTags.IS_EXPLOSION);
+		RESIST_MAP.put("Projectile", DamageTypeTags.IS_PROJECTILE);
+		RESIST_MAP.put("Lightning", DamageTypeTags.IS_LIGHTNING);
+		RESIST_MAP.put("Fall", DamageTypeTags.IS_FALL);
+		RESIST_MAP.put("Freezing", DamageTypeTags.IS_FREEZING);
+		RESIST_MAP.put("Drowning", DamageTypeTags.IS_DROWNING);
+		RESIST_MAP.put("Magic", DamageTypeTags.WITCH_RESISTANT_TO);
+	}
+
+	private static String titleCase(String raw) {
+		String[] parts = raw.toLowerCase().split("_");
+		StringBuilder sb = new StringBuilder();
+		for (String p : parts) {
+			if (p.isEmpty()) continue;
+			if (!sb.isEmpty()) sb.append(' ');
+			sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+		}
+		return sb.toString();
+	}
+
 	private final ConfigCategory config;
 	private ConfigPanel panel;
+	private boolean updating = false;
 
 	public GearScreen(ItemReference ref) {
 		super(TextInst.of("Gear & Wearables"), ref);
@@ -36,102 +69,226 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 
 		config = new ConfigCategory(TextInst.of("Gear & Wearables"));
 
-		List<String> slots = new ArrayList<>();
-		slots.add("None");
-		for (EquipmentSlot s : EquipmentSlot.values())
-			slots.add(s.name());
 		EquippableComponent eq = item.get(DataComponentTypes.EQUIPPABLE);
-		String curSlot = eq == null ? "None" : eq.slot().name();
-		ConfigValueDropdown<String> slotDrop = ConfigValueDropdown.forList(curSlot, "None", slots);
-		slotDrop.addValueListener(src -> {
-			String v = src.getValidValue();
-			if ("None".equals(v))
-				localNBT.getEditableItem().remove(DataComponentTypes.EQUIPPABLE);
-			else
-				localNBT.getEditableItem().set(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(EquipmentSlot.valueOf(v)).build());
-			checkSave();
-		});
-		config.setConfigurable("slot", new ConfigItem<>(TextInst.of("Wearable Slot"), slotDrop));
 
+		// Toggles
 		ConfigValueBoolean glider = new ConfigValueBoolean(item.contains(DataComponentTypes.GLIDER), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
 		glider.addValueListener(src -> {
+			if (updating) return;
 			if (src.getValidValue())
 				localNBT.getEditableItem().set(DataComponentTypes.GLIDER, Unit.INSTANCE);
 			else
 				localNBT.getEditableItem().remove(DataComponentTypes.GLIDER);
 			checkSave();
 		});
-		config.setConfigurable("glider", new ConfigItem<>(TextInst.of("Elytra Glider"), glider));
-
-		ConfigValueBoolean fireproof = new ConfigValueBoolean(item.contains(DataComponentTypes.DAMAGE_RESISTANT), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
-		fireproof.addValueListener(src -> {
-			if (src.getValidValue())
-				localNBT.getEditableItem().set(DataComponentTypes.DAMAGE_RESISTANT, new DamageResistantComponent(DamageTypeTags.IS_FIRE));
-			else
-				localNBT.getEditableItem().remove(DataComponentTypes.DAMAGE_RESISTANT);
-			checkSave();
-		});
-		config.setConfigurable("fireproof", new ConfigItem<>(TextInst.of("Fireproof"), fireproof));
 
 		ConfigValueBoolean totem = new ConfigValueBoolean(item.contains(DataComponentTypes.DEATH_PROTECTION), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
 		totem.addValueListener(src -> {
+			if (updating) return;
 			if (src.getValidValue())
 				localNBT.getEditableItem().set(DataComponentTypes.DEATH_PROTECTION, DeathProtectionComponent.TOTEM_OF_UNDYING);
 			else
 				localNBT.getEditableItem().remove(DataComponentTypes.DEATH_PROTECTION);
 			checkSave();
 		});
-		config.setConfigurable("totem", new ConfigItem<>(TextInst.of("Totem Protection"), totem));
 
-		int curMaxDmg = item.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
-		ConfigValueNumber<Integer> maxDmg = ConfigValueNumber.forInt(curMaxDmg, 0, 0, Integer.MAX_VALUE);
-		maxDmg.addValueListener(src -> {
-			int v = src.getValidValue();
-			ItemStack stack = localNBT.getEditableItem();
-			if (v <= 0) {
-				stack.remove(DataComponentTypes.MAX_DAMAGE);
-				stack.remove(DataComponentTypes.DAMAGE);
-			} else {
-				stack.set(DataComponentTypes.MAX_STACK_SIZE, 1);
-				if (stack.getCount() > 1)
-					stack.setCount(1);
-				stack.set(DataComponentTypes.MAX_DAMAGE, v);
-			}
+		ConfigValueBoolean slotLock = new ConfigValueBoolean(item.contains(DataComponentTypes.CREATIVE_SLOT_LOCK), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
+		slotLock.addValueListener(src -> {
+			if (updating) return;
+			if (src.getValidValue())
+				localNBT.getEditableItem().set(DataComponentTypes.CREATIVE_SLOT_LOCK, Unit.INSTANCE);
+			else
+				localNBT.getEditableItem().remove(DataComponentTypes.CREATIVE_SLOT_LOCK);
 			checkSave();
 		});
-		config.setConfigurable("max_damage", new ConfigItem<>(TextInst.of("Max Durability (0=none)"), maxDmg));
+
+		ConfigValueBoolean dispensable = new ConfigValueBoolean(eq == null || eq.dispensable(), true, 100, ScreenTexts.ON, ScreenTexts.OFF);
+		ConfigValueBoolean swappable = new ConfigValueBoolean(eq == null || eq.swappable(), true, 100, ScreenTexts.ON, ScreenTexts.OFF);
+		ConfigValueBoolean damageOnHurt = new ConfigValueBoolean(eq == null || eq.damageOnHurt(), true, 100, ScreenTexts.ON, ScreenTexts.OFF);
+		ConfigValueBoolean equipOnInteract = new ConfigValueBoolean(eq != null && eq.equipOnInteract(), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
+		ConfigValueBoolean canBeSheared = new ConfigValueBoolean(eq != null && eq.canBeSheared(), false, 100, ScreenTexts.ON, ScreenTexts.OFF);
+
+		// Dropdowns
+		List<String> slotLabels = new ArrayList<>();
+		slotLabels.add("Default");
+		slotLabels.addAll(SLOT_MAP.keySet());
+		String curSlot = eq == null ? "Default" : titleCase(eq.slot().name());
+		ConfigValueDropdown<String> slotDrop = ConfigValueDropdown.forList(curSlot, "Default", slotLabels);
+
+		Runnable syncEquippable = () -> {
+			if (updating) return;
+			String v = slotDrop.getValidValue();
+			if ("Default".equals(v)) {
+				localNBT.getEditableItem().remove(DataComponentTypes.EQUIPPABLE);
+			} else {
+				EquipmentSlot slot = SLOT_MAP.get(v);
+				EquippableComponent.Builder b = EquippableComponent.builder(slot)
+						.dispensable(dispensable.getValidValue())
+						.swappable(swappable.getValidValue())
+						.damageOnHurt(damageOnHurt.getValidValue())
+						.equipOnInteract(equipOnInteract.getValidValue())
+						.canBeSheared(canBeSheared.getValidValue());
+				localNBT.getEditableItem().set(DataComponentTypes.EQUIPPABLE, b.build());
+			}
+			checkSave();
+		};
+		slotDrop.addValueListener(src -> syncEquippable.run());
+		dispensable.addValueListener(src -> syncEquippable.run());
+		swappable.addValueListener(src -> syncEquippable.run());
+		damageOnHurt.addValueListener(src -> syncEquippable.run());
+		equipOnInteract.addValueListener(src -> syncEquippable.run());
+		canBeSheared.addValueListener(src -> syncEquippable.run());
+
+		List<String> resistLabels = new ArrayList<>();
+		resistLabels.add("Default");
+		resistLabels.addAll(RESIST_MAP.keySet());
+		DamageResistantComponent res = item.get(DataComponentTypes.DAMAGE_RESISTANT);
+		String curResist = "Default";
+		if (res != null) {
+			for (Map.Entry<String, TagKey<DamageType>> e : RESIST_MAP.entrySet()) {
+				if (e.getValue().equals(res.types())) {
+					curResist = e.getKey();
+					break;
+				}
+			}
+		}
+		ConfigValueDropdown<String> resistDrop = ConfigValueDropdown.forList(curResist, "Default", resistLabels);
+		resistDrop.addValueListener(src -> {
+			if (updating) return;
+			String v = src.getValidValue();
+			if ("Default".equals(v))
+				localNBT.getEditableItem().remove(DataComponentTypes.DAMAGE_RESISTANT);
+			else
+				localNBT.getEditableItem().set(DataComponentTypes.DAMAGE_RESISTANT, new DamageResistantComponent(RESIST_MAP.get(v)));
+			checkSave();
+		});
+
+		// Number fields
+		int curMaxDmg = item.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
+		ConfigValueNumber<Integer> maxDmg = ConfigValueNumber.forInt(curMaxDmg, 0, 1, Integer.MAX_VALUE);
+		maxDmg.addValueListener(src -> {
+			if (updating) return;
+			int v = src.getValidValue();
+			ItemStack stack = localNBT.getEditableItem();
+			stack.set(DataComponentTypes.MAX_STACK_SIZE, 1);
+			if (stack.getCount() > 1)
+				stack.setCount(1);
+			stack.set(DataComponentTypes.MAX_DAMAGE, v);
+			checkSave();
+		});
 
 		int curDmg = item.getOrDefault(DataComponentTypes.DAMAGE, 0);
 		ConfigValueNumber<Integer> dmg = ConfigValueNumber.forInt(curDmg, 0, 0, Integer.MAX_VALUE);
 		dmg.addValueListener(src -> {
-			int v = src.getValidValue();
+			if (updating) return;
 			ItemStack stack = localNBT.getEditableItem();
 			if (stack.contains(DataComponentTypes.MAX_DAMAGE)) {
-				stack.set(DataComponentTypes.DAMAGE, v);
+				stack.set(DataComponentTypes.DAMAGE, src.getValidValue());
 				checkSave();
 			}
 		});
-		config.setConfigurable("damage", new ConfigItem<>(TextInst.of("Damage Taken"), dmg));
 
 		int curRepair = item.getOrDefault(DataComponentTypes.REPAIR_COST, 0);
 		ConfigValueNumber<Integer> repairCost = ConfigValueNumber.forInt(curRepair, 0, 0, Integer.MAX_VALUE);
 		repairCost.addValueListener(src -> {
+			if (updating) return;
 			localNBT.getEditableItem().set(DataComponentTypes.REPAIR_COST, src.getValidValue());
 			checkSave();
 		});
-		config.setConfigurable("repair_cost", new ConfigItem<>(TextInst.of("Anvil Repair Cost"), repairCost));
 
 		EnchantableComponent ench = item.get(DataComponentTypes.ENCHANTABLE);
-		ConfigValueNumber<Integer> enchantable = ConfigValueNumber.forInt(ench == null ? 0 : ench.value(), 0, 0, 100);
+		ConfigValueNumber<Integer> enchantable = ConfigValueNumber.forInt(ench == null ? 0 : ench.value(), 0, 1, 100);
 		enchantable.addValueListener(src -> {
-			int v = src.getValidValue();
-			if (v <= 0)
-				localNBT.getEditableItem().remove(DataComponentTypes.ENCHANTABLE);
-			else
-				localNBT.getEditableItem().set(DataComponentTypes.ENCHANTABLE, new EnchantableComponent(v));
+			if (updating) return;
+			localNBT.getEditableItem().set(DataComponentTypes.ENCHANTABLE, new EnchantableComponent(src.getValidValue()));
 			checkSave();
 		});
-		config.setConfigurable("enchantable", new ConfigItem<>(TextInst.of("Enchantability (0=none)"), enchantable));
+
+		// 1. Action bar
+		ConfigBar actions = new ConfigBar();
+		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
+			updating = true;
+			ItemStack stack = localNBT.getEditableItem();
+			stack.remove(DataComponentTypes.EQUIPPABLE);
+			stack.remove(DataComponentTypes.GLIDER);
+			stack.remove(DataComponentTypes.DAMAGE_RESISTANT);
+			stack.remove(DataComponentTypes.DEATH_PROTECTION);
+			stack.remove(DataComponentTypes.CREATIVE_SLOT_LOCK);
+			stack.remove(DataComponentTypes.MAX_DAMAGE);
+			stack.remove(DataComponentTypes.DAMAGE);
+			stack.remove(DataComponentTypes.REPAIR_COST);
+			stack.remove(DataComponentTypes.ENCHANTABLE);
+			glider.setValue(false);
+			totem.setValue(false);
+			slotLock.setValue(false);
+			dispensable.setValue(true);
+			swappable.setValue(true);
+			damageOnHurt.setValue(true);
+			equipOnInteract.setValue(false);
+			canBeSheared.setValue(false);
+			slotDrop.setValue("Default");
+			resistDrop.setValue("Default");
+			maxDmg.setValue(0);
+			dmg.setValue(0);
+			repairCost.setValue(0);
+			enchantable.setValue(0);
+			updating = false;
+			checkSave();
+		}));
+		config.setConfigurable("actions", actions);
+
+		// 2. Toggles
+		config.setConfigurable("glider", new ConfigItem<>(TextInst.of("Elytra Glider"), glider));
+		config.setConfigurable("totem", new ConfigItem<>(TextInst.of("Totem Protection"), totem));
+		config.setConfigurable("slot_lock", new ConfigItem<>(TextInst.of("Creative Slot Lock"), slotLock));
+		config.setConfigurable("dispensable", new ConfigItem<>(TextInst.of("Equippable: Dispensable"), dispensable));
+		config.setConfigurable("swappable", new ConfigItem<>(TextInst.of("Equippable: Swappable"), swappable));
+		config.setConfigurable("damage_on_hurt", new ConfigItem<>(TextInst.of("Equippable: Damage On Hurt"), damageOnHurt));
+		config.setConfigurable("equip_on_interact", new ConfigItem<>(TextInst.of("Equippable: Equip On Interact"), equipOnInteract));
+		config.setConfigurable("can_be_sheared", new ConfigItem<>(TextInst.of("Equippable: Can Be Sheared"), canBeSheared));
+
+		// 3. Dropdowns
+		config.setConfigurable("slot", new ConfigItem<>(TextInst.of("Wearable Slot"), slotDrop));
+		config.setConfigurable("resist", new ConfigItem<>(TextInst.of("Damage Resistance"), resistDrop));
+
+		// 4. Number fields with Default buttons
+		config.setConfigurable("max_damage", withDefault("Max Durability", maxDmg, () -> {
+			updating = true;
+			localNBT.getEditableItem().remove(DataComponentTypes.MAX_DAMAGE);
+			localNBT.getEditableItem().remove(DataComponentTypes.DAMAGE);
+			maxDmg.setValue(0);
+			dmg.setValue(0);
+			updating = false;
+			checkSave();
+		}));
+		config.setConfigurable("damage", withDefault("Damage Taken", dmg, () -> {
+			updating = true;
+			localNBT.getEditableItem().remove(DataComponentTypes.DAMAGE);
+			dmg.setValue(0);
+			updating = false;
+			checkSave();
+		}));
+		config.setConfigurable("repair_cost", withDefault("Anvil Repair Cost", repairCost, () -> {
+			updating = true;
+			localNBT.getEditableItem().remove(DataComponentTypes.REPAIR_COST);
+			repairCost.setValue(0);
+			updating = false;
+			checkSave();
+		}));
+		config.setConfigurable("enchantable", withDefault("Enchantability", enchantable, () -> {
+			updating = true;
+			localNBT.getEditableItem().remove(DataComponentTypes.ENCHANTABLE);
+			enchantable.setValue(0);
+			updating = false;
+			checkSave();
+		}));
+	}
+
+	private ConfigBar withDefault(String label, ConfigValueNumber<?> field, Runnable onReset) {
+		ConfigBar row = new ConfigBar();
+		row.setConfigurable("val", new ConfigItem<>(TextInst.of(label), field));
+		row.setConfigurable("def", new ConfigButton(60, TextInst.of("Default"), btn -> onReset.run()));
+		return row;
 	}
 
 	@Override
