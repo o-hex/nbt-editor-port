@@ -18,6 +18,7 @@ import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ConsumableComponent;
@@ -119,7 +120,7 @@ public class ConsumableCommand extends ClientCommand {
 		}));
 	}
 
-	private int applyFood(int nutrition, float saturation, boolean alwaysEat) {
+	private int applyFood(int nutrition, float saturation, boolean alwaysEat) throws CommandSyntaxException {
 		ItemReference ref = ItemReference.getHeldItem();
 		ItemStack item = ref.getItem();
 		item.set(DataComponentTypes.FOOD, new FoodComponent(nutrition, saturation, alwaysEat));
@@ -129,7 +130,7 @@ public class ConsumableCommand extends ClientCommand {
 		return Command.SINGLE_SUCCESS;
 	}
 
-	private int applySpeed(float seconds, UseAction action) {
+	private int applySpeed(float seconds, UseAction action) throws CommandSyntaxException {
 		ItemReference ref = ItemReference.getHeldItem();
 		ItemStack item = ref.getItem();
 		ConsumableComponent existing = item.get(DataComponentTypes.CONSUMABLE);
