@@ -35,7 +35,7 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		if (nbt instanceof LocalEntity)
 			return true;
 		if (nbt instanceof LocalItem li) {
-			return li.getItem() instanceof SpawnEggItem || li.getItem() == Items.ARMOR_STAND;
+			return li.getEditableItem().getItem() instanceof SpawnEggItem || li.getEditableItem().getItem() == Items.ARMOR_STAND;
 		}
 		return false;
 	}
@@ -121,7 +121,7 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		if (localNBT instanceof LocalEntity le)
 			return le.getEntityType() == EntityType.ARMOR_STAND;
 		if (localNBT instanceof LocalItem li)
-			return li.getItem() == Items.ARMOR_STAND;
+			return li.getEditableItem().getItem() == Items.ARMOR_STAND;
 		return false;
 	}
 

@@ -62,7 +62,7 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 		this.numSlots = ContainerIO.getMaxSize(localNBT);
 		this.equipmentContainer = this.numSlots == ArmorHandsContainerIO.SLOT_KEYS.length &&
 				(localNBT instanceof LocalEntity || (localNBT instanceof LocalItem li &&
-						(li.getItem() instanceof SpawnEggItem || li.getItem() == Items.ARMOR_STAND)));
+						(li.getEditableItem().getItem() instanceof SpawnEggItem || li.getEditableItem().getItem() == Items.ARMOR_STAND)));
 		this.saved = true;
 		
 		ItemStack[] contents = ContainerIO.read(localNBT);

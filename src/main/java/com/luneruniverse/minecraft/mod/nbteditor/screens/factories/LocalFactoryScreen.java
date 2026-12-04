@@ -37,7 +37,11 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 
 	public static final Identifier FACTORY_ICON = IdentifierInst.of("nbteditor", "textures/factory.png");
 
-	public record LocalFactoryReference(Text buttonText, Predicate<NBTReference<?>> supported, Predicate<NBTReference<?>> modified, Consumer<NBTReference<?>> factory) {}
+	public record LocalFactoryReference(Text buttonText, Predicate<NBTReference<?>> supported, Predicate<NBTReference<?>> modified, Consumer<NBTReference<?>> factory) {
+		public LocalFactoryReference(Text buttonText, Predicate<NBTReference<?>> supported, Consumer<NBTReference<?>> factory) {
+			this(buttonText, supported, ref -> false, factory);
+		}
+	}
 	public static final List<LocalFactoryReference> BASIC_FACTORIES = new ArrayList<>();
 
 	private static boolean hasModified(NBTReference<?> ref, ComponentType<?>... types) {
