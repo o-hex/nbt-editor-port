@@ -137,22 +137,30 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
+		String initFuseKey = getFuseKey(tag);
 		ConfigValueNumber<Integer> fuseField = ConfigValueNumber.forInt(80, 80, 0, Short.MAX_VALUE);
-		fuseField.setText(tag.contains("Fuse") ? String.valueOf(tag.getShort("Fuse").orElse((short) 80)) : "");
+		fuseField.setText(tag.contains(initFuseKey) ? String.valueOf(tag.getShort(initFuseKey).orElse((short) 80)) : "");
 		fuseField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
-			cur.putShort("Fuse", src.getValidValue().shortValue());
+			String fk = getFuseKey(cur);
+			cur.remove("Fuse");
+			cur.remove("fuse");
+			cur.putShort(fk, src.getValidValue().shortValue());
 			writeEntityTag(cur);
 			checkSave();
 		});
 
+		String initExplKey = getExplosionKey(tag);
 		ConfigValueNumber<Integer> explosionPowerField = ConfigValueNumber.forInt(1, 1, 0, 127);
-		explosionPowerField.setText(tag.contains("ExplosionPower") ? String.valueOf(tag.getByte("ExplosionPower").orElse((byte) 1)) : "");
+		explosionPowerField.setText(tag.contains(initExplKey) ? String.valueOf(tag.getByte(initExplKey).orElse((byte) 1)) : "");
 		explosionPowerField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
-			cur.putByte("ExplosionPower", src.getValidValue().byteValue());
+			String ek = getExplosionKey(cur);
+			cur.remove("ExplosionPower");
+			cur.remove("ExplosionRadius");
+			cur.putByte(ek, src.getValidValue().byteValue());
 			writeEntityTag(cur);
 			checkSave();
 		});
@@ -167,8 +175,10 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			absorptionField.setText(cur.contains("AbsorptionAmount") ? String.valueOf(cur.getFloat("AbsorptionAmount").orElse(0.0f)) : "");
 			ageField.setText(cur.contains("Age") ? String.valueOf(cur.getInt("Age").orElse(0)) : "");
 			fireField.setText(cur.contains("Fire") ? String.valueOf(cur.getShort("Fire").orElse((short) 0)) : "");
-			fuseField.setText(cur.contains("Fuse") ? String.valueOf(cur.getShort("Fuse").orElse((short) 80)) : "");
-			explosionPowerField.setText(cur.contains("ExplosionPower") ? String.valueOf(cur.getByte("ExplosionPower").orElse((byte) 1)) : "");
+			String fk = getFuseKey(cur);
+			fuseField.setText(cur.contains(fk) ? String.valueOf(cur.getShort(fk).orElse((short) 80)) : "");
+			String ek = getExplosionKey(cur);
+			explosionPowerField.setText(cur.contains(ek) ? String.valueOf(cur.getByte(ek).orElse((byte) 1)) : "");
 			updating = false;
 			checkSave();
 		};
@@ -187,7 +197,9 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			cur.remove("Age");
 			cur.remove("Fire");
 			cur.remove("Fuse");
+			cur.remove("fuse");
 			cur.remove("ExplosionPower");
+			cur.remove("ExplosionRadius");
 			if (isSpawnEgg)
 				cur.putString("id", defaultEntityId);
 			writeEntityTag(cur);
@@ -242,12 +254,14 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		config.setConfigurable("fuse", withDefault("Fuse (TNT/Creeper ticks)", fuseField, () -> {
 			NbtCompound cur = readEntityTag();
 			cur.remove("Fuse");
+			cur.remove("fuse");
 			writeEntityTag(cur);
 			refreshUI.run();
 		}));
-		config.setConfigurable("explosion_power", withDefault("Explosion Power", explosionPowerField, () -> {
+		config.setConfigurable("explosion_power", withDefault("Explosion Power / Radius", explosionPowerField, () -> {
 			NbtCompound cur = readEntityTag();
 			cur.remove("ExplosionPower");
+			cur.remove("ExplosionRadius");
 			writeEntityTag(cur);
 			refreshUI.run();
 		}));
@@ -279,6 +293,16 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			toggles.put(nbtKey, toggle);
 			config.setConfigurable(nbtKey, new ConfigItem<>(TextInst.of(label), toggle));
 		}
+	}
+
+	private String getFuseKey(NbtCompound tag) {
+		String id = tag.getString("id").orElse(getDefaultEntityId());
+		return "minecraft:creeper".equals(id) ? "Fuse" : "fuse";
+	}
+
+	private String getExplosionKey(NbtCompound tag) {
+		String id = tag.getString("id").orElse(getDefaultEntityId());
+		return "minecraft:creeper".equals(id) ? "ExplosionRadius" : "ExplosionPower";
 	}
 
 	private boolean isArmorStand() {
