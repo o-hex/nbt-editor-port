@@ -78,7 +78,6 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		super(TextInst.of("Text Display"), ref);
 		config = new ConfigCategory(TextInst.of("Display Settings"));
 
-		// Ensure spawn egg points to minecraft:text_display
 		if (localNBT instanceof LocalItem) {
 			NbtCompound tag = readEntityTag();
 			if (!"minecraft:text_display".equals(tag.getString("id").orElse(""))) {
@@ -97,26 +96,20 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		shadow.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
-			if (src.getValidValue()) cur.putBoolean("shadow", true);
-			else cur.remove("shadow");
-			writeEntityTag(cur);
-			checkSave();
+			if (src.getValidValue()) cur.putBoolean("shadow", true); else cur.remove("shadow");
+			writeEntityTag(cur); checkSave();
 		});
 		seeThrough.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
-			if (src.getValidValue()) cur.putBoolean("see_through", true);
-			else cur.remove("see_through");
-			writeEntityTag(cur);
-			checkSave();
+			if (src.getValidValue()) cur.putBoolean("see_through", true); else cur.remove("see_through");
+			writeEntityTag(cur); checkSave();
 		});
 		defaultBg.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
-			if (src.getValidValue()) cur.putBoolean("default_background", true);
-			else cur.remove("default_background");
-			writeEntityTag(cur);
-			checkSave();
+			if (src.getValidValue()) cur.putBoolean("default_background", true); else cur.remove("default_background");
+			writeEntityTag(cur); checkSave();
 		});
 
 		// Dropdowns
@@ -127,10 +120,8 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
 			String val = BILLBOARD_MAP.get(src.getValidValue());
-			if ("fixed".equals(val)) cur.remove("billboard");
-			else cur.putString("billboard", val);
-			writeEntityTag(cur);
-			checkSave();
+			if ("fixed".equals(val)) cur.remove("billboard"); else cur.putString("billboard", val);
+			writeEntityTag(cur); checkSave();
 		});
 
 		ConfigValueDropdown<String> alignment = ConfigValueDropdown.forList(
@@ -140,10 +131,8 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
 			String val = ALIGN_MAP.get(src.getValidValue());
-			if ("center".equals(val)) cur.remove("alignment");
-			else cur.putString("alignment", val);
-			writeEntityTag(cur);
-			checkSave();
+			if ("center".equals(val)) cur.remove("alignment"); else cur.putString("alignment", val);
+			writeEntityTag(cur); checkSave();
 		});
 
 		// Fields (blank when unset)
@@ -153,18 +142,11 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 			if (updating) return;
 			String raw = src.getValidValue().trim();
 			NbtCompound cur = readEntityTag();
-			if (raw.isEmpty()) {
-				cur.remove("background");
-				writeEntityTag(cur);
-				checkSave();
-				return;
-			}
+			if (raw.isEmpty()) { cur.remove("background"); writeEntityTag(cur); checkSave(); return; }
 			String hex = raw.startsWith("#") ? raw.substring(1) : raw;
 			try {
 				int argb = (int) Long.parseLong(hex, 16);
-				cur.putInt("background", argb);
-				writeEntityTag(cur);
-				checkSave();
+				cur.putInt("background", argb); writeEntityTag(cur); checkSave();
 			} catch (NumberFormatException ignored) {}
 		});
 
@@ -172,49 +154,99 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		lineWidth.setText(tag.contains("line_width") ? String.valueOf(tag.getInt("line_width").orElse(200)) : "");
 		lineWidth.addValueListener(src -> {
 			if (updating) return;
-			NbtCompound cur = readEntityTag();
-			cur.putInt("line_width", src.getValidValue());
-			writeEntityTag(cur);
-			checkSave();
+			NbtCompound cur = readEntityTag(); cur.putInt("line_width", src.getValidValue()); writeEntityTag(cur); checkSave();
 		});
 
 		ConfigValueNumber<Integer> opacity = ConfigValueNumber.forInt(255, 255, 0, 255);
 		opacity.setText(tag.contains("text_opacity") ? String.valueOf(tag.getByte("text_opacity").orElse((byte) -1) & 0xFF) : "");
 		opacity.addValueListener(src -> {
 			if (updating) return;
-			NbtCompound cur = readEntityTag();
-			cur.putByte("text_opacity", (byte) (src.getValidValue() & 0xFF));
-			writeEntityTag(cur);
-			checkSave();
+			NbtCompound cur = readEntityTag(); cur.putByte("text_opacity", (byte) (src.getValidValue() & 0xFF)); writeEntityTag(cur); checkSave();
 		});
 
-		float[] initTransform = readTransform(tag); // [scale, tx, ty, tz]
+		float[] tr = readTransform(tag); // [sx, sy, sz, tx, ty, tz]
 		boolean hasTrans = tag.contains("transformation");
 
-		ConfigValueNumber<Double> scaleField = ConfigValueNumber.forDouble(1.0, 1.0, 0.01, 100.0);
-		scaleField.setText(hasTrans ? String.valueOf(initTransform[0]) : "");
+		ConfigValueNumber<Double> scaleX = ConfigValueNumber.forDouble(1.0, 1.0, 0.01, 100.0);
+		scaleX.setText(hasTrans ? String.valueOf(tr[0]) : "");
+		ConfigValueNumber<Double> scaleY = ConfigValueNumber.forDouble(1.0, 1.0, 0.01, 100.0);
+		scaleY.setText(hasTrans ? String.valueOf(tr[1]) : "");
+		ConfigValueNumber<Double> scaleZ = ConfigValueNumber.forDouble(1.0, 1.0, 0.01, 100.0);
+		scaleZ.setText(hasTrans ? String.valueOf(tr[2]) : "");
 		ConfigValueNumber<Double> offX = ConfigValueNumber.forDouble(0.0, 0.0, -64.0, 64.0);
-		offX.setText(hasTrans && initTransform[1] != 0.0f ? String.valueOf(initTransform[1]) : "");
+		offX.setText(hasTrans && tr[3] != 0.0f ? String.valueOf(tr[3]) : "");
 		ConfigValueNumber<Double> offY = ConfigValueNumber.forDouble(0.0, 0.0, -64.0, 64.0);
-		offY.setText(hasTrans && initTransform[2] != 0.0f ? String.valueOf(initTransform[2]) : "");
+		offY.setText(hasTrans && tr[4] != 0.0f ? String.valueOf(tr[4]) : "");
 		ConfigValueNumber<Double> offZ = ConfigValueNumber.forDouble(0.0, 0.0, -64.0, 64.0);
-		offZ.setText(hasTrans && initTransform[3] != 0.0f ? String.valueOf(initTransform[3]) : "");
+		offZ.setText(hasTrans && tr[5] != 0.0f ? String.valueOf(tr[5]) : "");
 
 		Runnable syncTransform = () -> {
 			if (updating) return;
-			float sc = scaleField.isValueValid() ? scaleField.getValidValue().floatValue() : 1.0f;
+			float sx = scaleX.isValueValid() ? scaleX.getValidValue().floatValue() : 1.0f;
+			float sy = scaleY.isValueValid() ? scaleY.getValidValue().floatValue() : sx;
+			float sz = scaleZ.isValueValid() ? scaleZ.getValidValue().floatValue() : sx;
 			float tx = offX.isValueValid() ? offX.getValidValue().floatValue() : 0.0f;
 			float ty = offY.isValueValid() ? offY.getValidValue().floatValue() : 0.0f;
 			float tz = offZ.isValueValid() ? offZ.getValidValue().floatValue() : 0.0f;
 			NbtCompound cur = readEntityTag();
-			writeTransform(cur, sc, tx, ty, tz);
+			writeTransform(cur, sx, sy, sz, tx, ty, tz);
 			writeEntityTag(cur);
 			checkSave();
 		};
-		scaleField.addValueListener(src -> syncTransform.run());
+		scaleX.addValueListener(src -> syncTransform.run());
+		scaleY.addValueListener(src -> syncTransform.run());
+		scaleZ.addValueListener(src -> syncTransform.run());
 		offX.addValueListener(src -> syncTransform.run());
 		offY.addValueListener(src -> syncTransform.run());
 		offZ.addValueListener(src -> syncTransform.run());
+
+		ConfigValueNumber<Double> viewRange = ConfigValueNumber.forDouble(1.0, 1.0, 0.0, 100.0);
+		viewRange.setText(tag.contains("view_range") ? String.valueOf(tag.getFloat("view_range").orElse(1.0f)) : "");
+		viewRange.addValueListener(src -> {
+			if (updating) return;
+			NbtCompound cur = readEntityTag(); cur.putFloat("view_range", src.getValidValue().floatValue()); writeEntityTag(cur); checkSave();
+		});
+
+		ConfigValueNumber<Double> shadowRadius = ConfigValueNumber.forDouble(0.0, 0.0, 0.0, 32.0);
+		shadowRadius.setText(tag.contains("shadow_radius") ? String.valueOf(tag.getFloat("shadow_radius").orElse(0.0f)) : "");
+		shadowRadius.addValueListener(src -> {
+			if (updating) return;
+			NbtCompound cur = readEntityTag(); cur.putFloat("shadow_radius", src.getValidValue().floatValue()); writeEntityTag(cur); checkSave();
+		});
+
+		ConfigValueNumber<Double> shadowStrength = ConfigValueNumber.forDouble(1.0, 1.0, 0.0, 10.0);
+		shadowStrength.setText(tag.contains("shadow_strength") ? String.valueOf(tag.getFloat("shadow_strength").orElse(1.0f)) : "");
+		shadowStrength.addValueListener(src -> {
+			if (updating) return;
+			NbtCompound cur = readEntityTag(); cur.putFloat("shadow_strength", src.getValidValue().floatValue()); writeEntityTag(cur); checkSave();
+		});
+
+		NbtCompound brightTag = tag.getCompound("brightness").orElse(null);
+		ConfigValueNumber<Integer> brightBlock = ConfigValueNumber.forInt(15, 15, 0, 15);
+		brightBlock.setText(brightTag != null ? String.valueOf(brightTag.getInt("block").orElse(15)) : "");
+		ConfigValueNumber<Integer> brightSky = ConfigValueNumber.forInt(15, 15, 0, 15);
+		brightSky.setText(brightTag != null ? String.valueOf(brightTag.getInt("sky").orElse(15)) : "");
+		Runnable syncBright = () -> {
+			if (updating) return;
+			int blk = brightBlock.isValueValid() ? brightBlock.getValidValue() : 15;
+			int sky = brightSky.isValueValid() ? brightSky.getValidValue() : 15;
+			NbtCompound cur = readEntityTag();
+			NbtCompound b = new NbtCompound();
+			b.putInt("block", blk);
+			b.putInt("sky", sky);
+			cur.put("brightness", b);
+			writeEntityTag(cur);
+			checkSave();
+		};
+		brightBlock.addValueListener(src -> syncBright.run());
+		brightSky.addValueListener(src -> syncBright.run());
+
+		ConfigValueNumber<Integer> interpDur = ConfigValueNumber.forInt(0, 0, 0, 1000);
+		interpDur.setText(tag.contains("interpolation_duration") ? String.valueOf(tag.getInt("interpolation_duration").orElse(0)) : "");
+		interpDur.addValueListener(src -> {
+			if (updating) return;
+			NbtCompound cur = readEntityTag(); cur.putInt("interpolation_duration", src.getValidValue()); writeEntityTag(cur); checkSave();
+		});
 
 		Runnable refreshUI = () -> {
 			updating = true;
@@ -228,11 +260,20 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 			lineWidth.setText(cur.contains("line_width") ? String.valueOf(cur.getInt("line_width").orElse(200)) : "");
 			opacity.setText(cur.contains("text_opacity") ? String.valueOf(cur.getByte("text_opacity").orElse((byte) -1) & 0xFF) : "");
 			boolean ht = cur.contains("transformation");
-			float[] tr = readTransform(cur);
-			scaleField.setText(ht ? String.valueOf(tr[0]) : "");
-			offX.setText(ht && tr[1] != 0.0f ? String.valueOf(tr[1]) : "");
-			offY.setText(ht && tr[2] != 0.0f ? String.valueOf(tr[2]) : "");
-			offZ.setText(ht && tr[3] != 0.0f ? String.valueOf(tr[3]) : "");
+			float[] t = readTransform(cur);
+			scaleX.setText(ht ? String.valueOf(t[0]) : "");
+			scaleY.setText(ht ? String.valueOf(t[1]) : "");
+			scaleZ.setText(ht ? String.valueOf(t[2]) : "");
+			offX.setText(ht && t[3] != 0.0f ? String.valueOf(t[3]) : "");
+			offY.setText(ht && t[4] != 0.0f ? String.valueOf(t[4]) : "");
+			offZ.setText(ht && t[5] != 0.0f ? String.valueOf(t[5]) : "");
+			viewRange.setText(cur.contains("view_range") ? String.valueOf(cur.getFloat("view_range").orElse(1.0f)) : "");
+			shadowRadius.setText(cur.contains("shadow_radius") ? String.valueOf(cur.getFloat("shadow_radius").orElse(0.0f)) : "");
+			shadowStrength.setText(cur.contains("shadow_strength") ? String.valueOf(cur.getFloat("shadow_strength").orElse(1.0f)) : "");
+			NbtCompound bt = cur.getCompound("brightness").orElse(null);
+			brightBlock.setText(bt != null ? String.valueOf(bt.getInt("block").orElse(15)) : "");
+			brightSky.setText(bt != null ? String.valueOf(bt.getInt("sky").orElse(15)) : "");
+			interpDur.setText(cur.contains("interpolation_duration") ? String.valueOf(cur.getInt("interpolation_duration").orElse(0)) : "");
 			updating = false;
 			checkSave();
 		};
@@ -250,6 +291,11 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 			cur.remove("line_width");
 			cur.remove("text_opacity");
 			cur.remove("transformation");
+			cur.remove("view_range");
+			cur.remove("shadow_radius");
+			cur.remove("shadow_strength");
+			cur.remove("brightness");
+			cur.remove("interpolation_duration");
 			writeEntityTag(cur);
 			refreshUI.run();
 		}));
@@ -275,48 +321,21 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		config.setConfigurable("alignment", new ConfigItem<>(TextInst.of("Text Alignment"), alignment));
 
 		// 4. Fields with Default buttons
-		config.setConfigurable("bg", withDefault("Background (#AARRGGBB)", bgHex, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("background");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("line_width", withDefault("Line Width", lineWidth, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("line_width");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("opacity", withDefault("Text Opacity (0..255)", opacity, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("text_opacity");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("scale", withDefault("Uniform Scale", scaleField, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("transformation");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("off_y", withDefault("Offset Y (Height)", offY, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("transformation");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("off_x", withDefault("Offset X", offX, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("transformation");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
-		config.setConfigurable("off_z", withDefault("Offset Z", offZ, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("transformation");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
+		config.setConfigurable("bg", withDefault("Background (#AARRGGBB)", bgHex, () -> { NbtCompound c = readEntityTag(); c.remove("background"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("line_width", withDefault("Line Width", lineWidth, () -> { NbtCompound c = readEntityTag(); c.remove("line_width"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("opacity", withDefault("Text Opacity (0..255)", opacity, () -> { NbtCompound c = readEntityTag(); c.remove("text_opacity"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("scale_x", withDefault("Scale X (or Uniform)", scaleX, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("scale_y", withDefault("Scale Y", scaleY, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("scale_z", withDefault("Scale Z", scaleZ, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("off_y", withDefault("Offset Y (Height)", offY, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("off_x", withDefault("Offset X", offX, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("off_z", withDefault("Offset Z", offZ, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("view_range", withDefault("View Range Multiplier", viewRange, () -> { NbtCompound c = readEntityTag(); c.remove("view_range"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("shadow_radius", withDefault("Shadow Radius", shadowRadius, () -> { NbtCompound c = readEntityTag(); c.remove("shadow_radius"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("shadow_strength", withDefault("Shadow Strength", shadowStrength, () -> { NbtCompound c = readEntityTag(); c.remove("shadow_strength"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("bright_block", withDefault("Brightness: Block (0..15)", brightBlock, () -> { NbtCompound c = readEntityTag(); c.remove("brightness"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("bright_sky", withDefault("Brightness: Sky (0..15)", brightSky, () -> { NbtCompound c = readEntityTag(); c.remove("brightness"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("interp_dur", withDefault("Interpolation Duration (t)", interpDur, () -> { NbtCompound c = readEntityTag(); c.remove("interpolation_duration"); writeEntityTag(c); refreshUI.run(); }));
 	}
 
 	private String buildSummonCommand() {
@@ -326,41 +345,34 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 	}
 
 	private float[] readTransform(NbtCompound tag) {
-		float[] out = new float[] { 1.0f, 0.0f, 0.0f, 0.0f };
+		float[] out = new float[] { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 		NbtCompound tr = tag.getCompound("transformation").orElse(null);
 		if (tr == null) return out;
 		NbtList sc = tr.getListOrEmpty("scale");
-		if (!sc.isEmpty())
+		if (sc.size() >= 3) {
 			out[0] = sc.getFloat(0).orElse(1.0f);
+			out[1] = sc.getFloat(1).orElse(1.0f);
+			out[2] = sc.getFloat(2).orElse(1.0f);
+		}
 		NbtList tl = tr.getListOrEmpty("translation");
 		if (tl.size() >= 3) {
-			out[1] = tl.getFloat(0).orElse(0.0f);
-			out[2] = tl.getFloat(1).orElse(0.0f);
-			out[3] = tl.getFloat(2).orElse(0.0f);
+			out[3] = tl.getFloat(0).orElse(0.0f);
+			out[4] = tl.getFloat(1).orElse(0.0f);
+			out[5] = tl.getFloat(2).orElse(0.0f);
 		}
 		return out;
 	}
 
-	private void writeTransform(NbtCompound tag, float scale, float tx, float ty, float tz) {
+	private void writeTransform(NbtCompound tag, float sx, float sy, float sz, float tx, float ty, float tz) {
 		NbtCompound tr = new NbtCompound();
 		NbtList tl = new NbtList();
-		tl.add(NbtFloat.of(tx));
-		tl.add(NbtFloat.of(ty));
-		tl.add(NbtFloat.of(tz));
+		tl.add(NbtFloat.of(tx)); tl.add(NbtFloat.of(ty)); tl.add(NbtFloat.of(tz));
 		NbtList sc = new NbtList();
-		sc.add(NbtFloat.of(scale));
-		sc.add(NbtFloat.of(scale));
-		sc.add(NbtFloat.of(scale));
+		sc.add(NbtFloat.of(sx)); sc.add(NbtFloat.of(sy)); sc.add(NbtFloat.of(sz));
 		NbtList idQuat1 = new NbtList();
-		idQuat1.add(NbtFloat.of(0.0f));
-		idQuat1.add(NbtFloat.of(0.0f));
-		idQuat1.add(NbtFloat.of(0.0f));
-		idQuat1.add(NbtFloat.of(1.0f));
+		idQuat1.add(NbtFloat.of(0.0f)); idQuat1.add(NbtFloat.of(0.0f)); idQuat1.add(NbtFloat.of(0.0f)); idQuat1.add(NbtFloat.of(1.0f));
 		NbtList idQuat2 = new NbtList();
-		idQuat2.add(NbtFloat.of(0.0f));
-		idQuat2.add(NbtFloat.of(0.0f));
-		idQuat2.add(NbtFloat.of(0.0f));
-		idQuat2.add(NbtFloat.of(1.0f));
+		idQuat2.add(NbtFloat.of(0.0f)); idQuat2.add(NbtFloat.of(0.0f)); idQuat2.add(NbtFloat.of(0.0f)); idQuat2.add(NbtFloat.of(1.0f));
 		tr.put("translation", tl);
 		tr.put("left_rotation", idQuat1);
 		tr.put("scale", sc);

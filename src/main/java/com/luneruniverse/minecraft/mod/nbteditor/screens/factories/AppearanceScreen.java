@@ -1,8 +1,10 @@
 package com.luneruniverse.minecraft.mod.nbteditor.screens.factories;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IdentifierInst;
@@ -19,6 +21,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValu
 
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
@@ -48,6 +51,19 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			if (e.getValue() == r) return e.getKey();
 		}
 		return "Default";
+	}
+
+	private static String formatFloats(List<Float> list) {
+		return list.stream().map(String::valueOf).collect(Collectors.joining(", "));
+	}
+	private static String formatStrings(List<String> list) {
+		return String.join(", ", list);
+	}
+	private static String formatFlags(List<Boolean> list) {
+		return list.stream().map(String::valueOf).collect(Collectors.joining(", "));
+	}
+	private static String formatColors(List<Integer> list) {
+		return list.stream().map(c -> String.format("#%06X", c & 0xFFFFFF)).collect(Collectors.joining(", "));
 	}
 
 	private final ConfigCategory config;
@@ -136,6 +152,52 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			}
 		});
 
+		CustomModelDataComponent cmd = item.get(DataComponentTypes.CUSTOM_MODEL_DATA);
+		ConfigValueText cmdFloats = new ConfigValueText(200, cmd == null ? "" : formatFloats(cmd.floats()), "1.0, 2.5");
+		ConfigValueText cmdStrings = new ConfigValueText(200, cmd == null ? "" : formatStrings(cmd.strings()), "tag1, tag2");
+		ConfigValueText cmdFlags = new ConfigValueText(200, cmd == null ? "" : formatFlags(cmd.flags()), "true, false");
+		ConfigValueText cmdColors = new ConfigValueText(200, cmd == null ? "" : formatColors(cmd.colors()), "#FF0000, #00FF00");
+
+		Runnable syncCmd = () -> {
+			if (updating) return;
+			List<Float> floats = new ArrayList<>();
+			for (String s : cmdFloats.getValidValue().split(",")) {
+				String t = s.trim();
+				if (!t.isEmpty()) {
+					try { floats.add(Float.parseFloat(t)); } catch (NumberFormatException ignored) {}
+				}
+			}
+			List<String> strings = new ArrayList<>();
+			for (String s : cmdStrings.getValidValue().split(",")) {
+				String t = s.trim();
+				if (!t.isEmpty()) strings.add(t);
+			}
+			List<Boolean> flags = new ArrayList<>();
+			for (String s : cmdFlags.getValidValue().split(",")) {
+				String t = s.trim().toLowerCase();
+				if ("true".equals(t) || "false".equals(t))
+					flags.add(Boolean.parseBoolean(t));
+			}
+			List<Integer> colors = new ArrayList<>();
+			for (String s : cmdColors.getValidValue().split(",")) {
+				String t = s.trim();
+				if (t.startsWith("#")) t = t.substring(1);
+				if (!t.isEmpty()) {
+					try { colors.add(Integer.parseInt(t, 16) & 0xFFFFFF); } catch (NumberFormatException ignored) {}
+				}
+			}
+			if (floats.isEmpty() && strings.isEmpty() && flags.isEmpty() && colors.isEmpty())
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.CUSTOM_MODEL_DATA);
+			else
+				localNBT.getEditableItem().set(DataComponentTypes.CUSTOM_MODEL_DATA,
+						new CustomModelDataComponent(floats, flags, strings, colors));
+			checkSave();
+		};
+		cmdFloats.addValueListener(src -> syncCmd.run());
+		cmdStrings.addValueListener(src -> syncCmd.run());
+		cmdFlags.addValueListener(src -> syncCmd.run());
+		cmdColors.addValueListener(src -> syncCmd.run());
+
 		Runnable refreshUI = () -> {
 			updating = true;
 			ItemStack s = localNBT.getEditableItem();
@@ -148,6 +210,11 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			dyeHex.setValue(d == null ? "" : String.format("#%06X", d.rgb() & 0xFFFFFF));
 			Identifier ts = s.get(DataComponentTypes.TOOLTIP_STYLE);
 			tooltipStyle.setValue(ts == null ? "" : ts.toString());
+			CustomModelDataComponent c = s.get(DataComponentTypes.CUSTOM_MODEL_DATA);
+			cmdFloats.setValue(c == null ? "" : formatFloats(c.floats()));
+			cmdStrings.setValue(c == null ? "" : formatStrings(c.strings()));
+			cmdFlags.setValue(c == null ? "" : formatFlags(c.flags()));
+			cmdColors.setValue(c == null ? "" : formatColors(c.colors()));
 			updating = false;
 			checkSave();
 		};
@@ -161,6 +228,7 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 			restoreDefault(stack, DataComponentTypes.ITEM_MODEL);
 			restoreDefault(stack, DataComponentTypes.DYED_COLOR);
 			restoreDefault(stack, DataComponentTypes.TOOLTIP_STYLE);
+			restoreDefault(stack, DataComponentTypes.CUSTOM_MODEL_DATA);
 			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actions);
@@ -181,6 +249,18 @@ public class AppearanceScreen extends LocalEditorScreen<LocalItem> {
 		config.setConfigurable("tooltipstyle", withDefault("Tooltip Style ID", tooltipStyle, () -> {
 			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.TOOLTIP_STYLE);
 			refreshUI.run();
+		}));
+		config.setConfigurable("cmd_floats", withDefault("CustomModelData: Floats", cmdFloats, () -> {
+			updating = true; cmdFloats.setValue(""); updating = false; syncCmd.run();
+		}));
+		config.setConfigurable("cmd_strings", withDefault("CustomModelData: Strings", cmdStrings, () -> {
+			updating = true; cmdStrings.setValue(""); updating = false; syncCmd.run();
+		}));
+		config.setConfigurable("cmd_flags", withDefault("CustomModelData: Flags", cmdFlags, () -> {
+			updating = true; cmdFlags.setValue(""); updating = false; syncCmd.run();
+		}));
+		config.setConfigurable("cmd_colors", withDefault("CustomModelData: Colors", cmdColors, () -> {
+			updating = true; cmdColors.setValue(""); updating = false; syncCmd.run();
 		}));
 	}
 

@@ -89,14 +89,16 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 		addFactory("nbteditor.text_display", TextDisplayScreen::isSupported, TextDisplayScreen::new);
 		addItemFactory("nbteditor.appearance", AppearanceScreen::new,
 				DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, DataComponentTypes.RARITY,
-				DataComponentTypes.ITEM_MODEL, DataComponentTypes.DYED_COLOR, DataComponentTypes.TOOLTIP_STYLE);
+				DataComponentTypes.ITEM_MODEL, DataComponentTypes.DYED_COLOR, DataComponentTypes.TOOLTIP_STYLE,
+				DataComponentTypes.CUSTOM_MODEL_DATA);
 		addItemFactory("nbteditor.gear", GearScreen::new,
 				DataComponentTypes.EQUIPPABLE, DataComponentTypes.GLIDER, DataComponentTypes.DAMAGE_RESISTANT,
 				DataComponentTypes.DEATH_PROTECTION, DataComponentTypes.CREATIVE_SLOT_LOCK,
-				DataComponentTypes.MAX_DAMAGE, DataComponentTypes.DAMAGE, DataComponentTypes.REPAIR_COST, DataComponentTypes.ENCHANTABLE);
+				DataComponentTypes.MAX_DAMAGE, DataComponentTypes.DAMAGE, DataComponentTypes.REPAIR_COST,
+				DataComponentTypes.ENCHANTABLE, DataComponentTypes.REPAIRABLE, DataComponentTypes.BREAK_SOUND);
 		addItemFactory("nbteditor.combat", CombatScreen::new,
 				DataComponentTypes.WEAPON, DataComponentTypes.BLOCKS_ATTACKS, DataComponentTypes.ATTACK_RANGE,
-				DataComponentTypes.MINIMUM_ATTACK_CHARGE, DataComponentTypes.PIERCING_WEAPON,
+				DataComponentTypes.MINIMUM_ATTACK_CHARGE, DataComponentTypes.PIERCING_WEAPON, DataComponentTypes.KINETIC_WEAPON,
 				DataComponentTypes.SWING_ANIMATION, DataComponentTypes.USE_EFFECTS, DataComponentTypes.INTANGIBLE_PROJECTILE);
 		addItemFactory("nbteditor.consumable", ConsumableScreen::new,
 				DataComponentTypes.FOOD, DataComponentTypes.CONSUMABLE, DataComponentTypes.USE_COOLDOWN, DataComponentTypes.USE_REMAINDER);

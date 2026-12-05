@@ -88,11 +88,17 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		ConfigValueDropdown<String> actionDrop = ConfigValueDropdown.forList(
 				cons == null ? "Eat" : titleCase(cons.useAction().name()), "Eat", actions);
 
-		// Number & text fields
-		ConfigValueNumber<Integer> nutrition = ConfigValueNumber.forInt(food == null ? 0 : food.nutrition(), 0, 0, 100);
-		ConfigValueNumber<Double> saturation = ConfigValueNumber.forDouble(food == null ? 0.0 : (double) food.saturation(), 0.0, 0.0, 100.0);
-		ConfigValueNumber<Double> consumeSec = ConfigValueNumber.forDouble(cons == null ? 1.6 : (double) cons.consumeSeconds(), 1.6, 0.0, 60.0);
-		ConfigValueNumber<Double> cooldown = ConfigValueNumber.forDouble(cd == null ? 0.0 : (double) cd.seconds(), 0.0, 0.01, 3600.0);
+		// Blank-when-unset Number & Text fields
+		ConfigValueNumber<Integer> nutrition = ConfigValueNumber.forInt(4, 4, 0, 100);
+		nutrition.setText(food != null ? String.valueOf(food.nutrition()) : "");
+		ConfigValueNumber<Double> saturation = ConfigValueNumber.forDouble(2.4, 2.4, 0.0, 100.0);
+		saturation.setText(food != null ? String.valueOf(food.saturation()) : "");
+		ConfigValueNumber<Double> consumeSec = ConfigValueNumber.forDouble(1.6, 1.6, 0.0, 60.0);
+		consumeSec.setText(cons != null ? String.valueOf(cons.consumeSeconds()) : "");
+		ConfigValueText consumeSound = new ConfigValueText(200,
+				cons != null ? cons.sound().getIdAsString() : "", "minecraft:entity.generic.eat");
+		ConfigValueNumber<Double> cooldown = ConfigValueNumber.forDouble(1.0, 1.0, 0.01, 3600.0);
+		cooldown.setText(cd != null ? String.valueOf(cd.seconds()) : "");
 		String curGroup = (cd != null && cd.cooldownGroup().isPresent()) ? cd.cooldownGroup().get().toString() : "";
 		ConfigValueText cdGroup = new ConfigValueText(200, curGroup, "namespace:group");
 		String curRem = rem == null ? "" : Registries.ITEM.getId(rem.convertInto().getItem()).toString();
@@ -102,8 +108,9 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		Runnable syncFood = () -> {
 			if (updating) return;
 			ItemStack stack = localNBT.getEditableItem();
-			stack.set(DataComponentTypes.FOOD, new FoodComponent(
-					nutrition.getValidValue(), saturation.getValidValue().floatValue(), alwaysEat.getValidValue()));
+			int nut = nutrition.isValueValid() ? nutrition.getValidValue() : 4;
+			float sat = saturation.isValueValid() ? saturation.getValidValue().floatValue() : 2.4f;
+			stack.set(DataComponentTypes.FOOD, new FoodComponent(nut, sat, alwaysEat.getValidValue()));
 			if (!stack.contains(DataComponentTypes.CONSUMABLE))
 				stack.set(DataComponentTypes.CONSUMABLE, ConsumableComponents.FOOD);
 			checkSave();
@@ -116,23 +123,32 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			if (updating) return;
 			ItemStack stack = localNBT.getEditableItem();
 			ConsumableComponent prev = stack.get(DataComponentTypes.CONSUMABLE);
+			float sec = consumeSec.isValueValid() ? consumeSec.getValidValue().floatValue() : (prev != null ? prev.consumeSeconds() : 1.6f);
 			ConsumableComponent.Builder cb = ConsumableComponent.builder()
-					.consumeSeconds(consumeSec.getValidValue().floatValue())
+					.consumeSeconds(sec)
 					.useAction(ACTION_MAP.get(actionDrop.getValidValue()))
 					.consumeParticles(particles.getValidValue());
-			if (prev != null) {
+			String sndRaw = consumeSound.getValidValue().trim();
+			if (!sndRaw.isEmpty()) {
+				try {
+					Registries.SOUND_EVENT.getEntry(IdentifierInst.of(sndRaw)).ifPresent(cb::sound);
+				} catch (Exception ignored) {}
+			} else if (prev != null) {
 				cb.sound(prev.sound());
-				prev.onConsumeEffects().forEach(cb::consumeEffect);
 			}
+			if (prev != null)
+				prev.onConsumeEffects().forEach(cb::consumeEffect);
 			stack.set(DataComponentTypes.CONSUMABLE, cb.build());
 			checkSave();
 		};
 		consumeSec.addValueListener(src -> syncConsumable.run());
 		actionDrop.addValueListener(src -> syncConsumable.run());
 		particles.addValueListener(src -> syncConsumable.run());
+		consumeSound.addValueListener(src -> syncConsumable.run());
 
 		Runnable syncCooldown = () -> {
 			if (updating) return;
+			if (!cooldown.isValueValid()) return;
 			float sec = cooldown.getValidValue().floatValue();
 			if (sec <= 0.0f) {
 				localNBT.getEditableItem().remove(DataComponentTypes.USE_COOLDOWN);
@@ -142,9 +158,7 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			String grp = cdGroup.getValidValue().trim();
 			Optional<Identifier> grpId = Optional.empty();
 			if (!grp.isEmpty()) {
-				try {
-					grpId = Optional.of(IdentifierInst.of(grp));
-				} catch (Exception ignored) {}
+				try { grpId = Optional.of(IdentifierInst.of(grp)); } catch (Exception ignored) {}
 			}
 			localNBT.getEditableItem().set(DataComponentTypes.USE_COOLDOWN, new UseCooldownComponent(sec, grpId));
 			checkSave();
@@ -152,7 +166,7 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		cooldown.addValueListener(src -> syncCooldown.run());
 		cdGroup.addValueListener(src -> {
 			if (updating) return;
-			if (cooldown.getValidValue().floatValue() > 0.0f)
+			if (cooldown.isValueValid() && cooldown.getValidValue().floatValue() > 0.0f)
 				syncCooldown.run();
 		});
 
@@ -183,10 +197,11 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 			alwaysEat.setValue(f != null && f.canAlwaysEat());
 			particles.setValue(c == null || c.hasConsumeParticles());
 			actionDrop.setValue(c == null ? "Eat" : titleCase(c.useAction().name()));
-			nutrition.setValue(f == null ? 0 : f.nutrition());
-			saturation.setValue(f == null ? 0.0 : (double) f.saturation());
-			consumeSec.setValue(c == null ? 1.6 : (double) c.consumeSeconds());
-			cooldown.setValue(u == null ? 0.0 : (double) u.seconds());
+			nutrition.setText(f != null ? String.valueOf(f.nutrition()) : "");
+			saturation.setText(f != null ? String.valueOf(f.saturation()) : "");
+			consumeSec.setText(c != null ? String.valueOf(c.consumeSeconds()) : "");
+			consumeSound.setValue(c != null ? c.sound().getIdAsString() : "");
+			cooldown.setText(u != null ? String.valueOf(u.seconds()) : "");
 			cdGroup.setValue((u != null && u.cooldownGroup().isPresent()) ? u.cooldownGroup().get().toString() : "");
 			remItem.setValue(r == null ? "" : Registries.ITEM.getId(r.convertInto().getItem()).toString());
 			updating = false;
@@ -213,33 +228,16 @@ public class ConsumableScreen extends LocalEditorScreen<LocalItem> {
 		config.setConfigurable("use_action", new ConfigItem<>(TextInst.of("Use Animation"), actionDrop));
 
 		// 4. Number & Text fields with Default buttons
-		config.setConfigurable("nutrition", withDefault("Food Nutrition", nutrition, () -> {
-			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD);
-			refreshUI.run();
-		}));
-		config.setConfigurable("saturation", withDefault("Food Saturation", saturation, () -> {
-			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD);
-			refreshUI.run();
-		}));
-		config.setConfigurable("consume_sec", withDefault("Consume Time (sec)", consumeSec, () -> {
-			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.CONSUMABLE);
-			refreshUI.run();
-		}));
-		config.setConfigurable("cooldown", withDefault("Use Cooldown (sec)", cooldown, () -> {
-			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_COOLDOWN);
-			refreshUI.run();
-		}));
+		config.setConfigurable("nutrition", withDefault("Food Nutrition", nutrition, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD); refreshUI.run(); }));
+		config.setConfigurable("saturation", withDefault("Food Saturation", saturation, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.FOOD); refreshUI.run(); }));
+		config.setConfigurable("consume_sec", withDefault("Consume Time (sec)", consumeSec, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.CONSUMABLE); refreshUI.run(); }));
+		config.setConfigurable("consume_sound", withDefault("Consume Sound ID", consumeSound, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.CONSUMABLE); refreshUI.run(); }));
+		config.setConfigurable("cooldown", withDefault("Use Cooldown (sec)", cooldown, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_COOLDOWN); refreshUI.run(); }));
 		config.setConfigurable("cd_group", withDefault("Cooldown Group ID", cdGroup, () -> {
-			updating = true;
-			cdGroup.setValue("");
-			updating = false;
-			if (localNBT.getEditableItem().contains(DataComponentTypes.USE_COOLDOWN))
-				syncCooldown.run();
+			updating = true; cdGroup.setValue(""); updating = false;
+			if (localNBT.getEditableItem().contains(DataComponentTypes.USE_COOLDOWN)) syncCooldown.run();
 		}));
-		config.setConfigurable("remainder", withDefault("Use Remainder Item ID", remItem, () -> {
-			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_REMAINDER);
-			refreshUI.run();
-		}));
+		config.setConfigurable("remainder", withDefault("Use Remainder Item ID", remItem, () -> { restoreDefault(localNBT.getEditableItem(), DataComponentTypes.USE_REMAINDER); refreshUI.run(); }));
 	}
 
 	private <T, V extends ConfigValue<T, V>> ConfigBar withDefault(String label, V field, Runnable onReset) {

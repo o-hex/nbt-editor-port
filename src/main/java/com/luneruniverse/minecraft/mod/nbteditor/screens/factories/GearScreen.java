@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IdentifierInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.ScreenTexts;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.ItemReference;
@@ -15,9 +17,11 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigButt
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigCategory;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigItem;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPanel;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValue;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueBoolean;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueDropdown;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueNumber;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueText;
 
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
@@ -25,11 +29,21 @@ import net.minecraft.component.type.DamageResistantComponent;
 import net.minecraft.component.type.DeathProtectionComponent;
 import net.minecraft.component.type.EnchantableComponent;
 import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.component.type.RepairableComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.damage.DamageType;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.equipment.EquipmentAssetKeys;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.TagKey;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
 
 public class GearScreen extends LocalEditorScreen<LocalItem> {
@@ -74,6 +88,13 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			if (e.getValue().equals(res.types())) return e.getKey();
 		}
 		return "None";
+	}
+
+	private static String formatRepairable(RepairableComponent rep) {
+		if (rep == null) return "";
+		return rep.items().stream()
+				.map(e -> Registries.ITEM.getId(e.value()).toString())
+				.collect(Collectors.joining(", "));
 	}
 
 	private final ConfigCategory config;
@@ -132,6 +153,13 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		ConfigValueDropdown<String> slotDrop = ConfigValueDropdown.forList(
 				eq == null ? "None" : titleCase(eq.slot().name()), "None", slotLabels);
 
+		ConfigValueText assetIdField = new ConfigValueText(200,
+				(eq != null && eq.assetId().isPresent()) ? eq.assetId().get().getValue().toString() : "", "minecraft:diamond");
+		ConfigValueText overlayField = new ConfigValueText(200,
+				(eq != null && eq.cameraOverlay().isPresent()) ? eq.cameraOverlay().get().toString() : "", "minecraft:misc/pumpkinblur");
+		ConfigValueText equipSoundField = new ConfigValueText(200,
+				eq != null ? eq.equipSound().getIdAsString() : "", "minecraft:item.armor.equip_diamond");
+
 		Runnable syncEquippable = () -> {
 			if (updating) return;
 			String v = slotDrop.getValidValue();
@@ -145,6 +173,20 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 						.damageOnHurt(damageOnHurt.getValidValue())
 						.equipOnInteract(equipOnInteract.getValidValue())
 						.canBeSheared(canBeSheared.getValidValue());
+				String assetRaw = assetIdField.getValidValue().trim();
+				if (!assetRaw.isEmpty()) {
+					try { b.model(RegistryKey.of(EquipmentAssetKeys.REGISTRY_KEY, IdentifierInst.of(assetRaw))); } catch (Exception ignored) {}
+				}
+				String ovRaw = overlayField.getValidValue().trim();
+				if (!ovRaw.isEmpty()) {
+					try { b.cameraOverlay(IdentifierInst.of(ovRaw)); } catch (Exception ignored) {}
+				}
+				String sndRaw = equipSoundField.getValidValue().trim();
+				if (!sndRaw.isEmpty()) {
+					try {
+						Registries.SOUND_EVENT.getEntry(IdentifierInst.of(sndRaw)).ifPresent(b::equipSound);
+					} catch (Exception ignored) {}
+				}
 				localNBT.getEditableItem().set(DataComponentTypes.EQUIPPABLE, b.build());
 			}
 			checkSave();
@@ -155,6 +197,9 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		damageOnHurt.addValueListener(src -> syncEquippable.run());
 		equipOnInteract.addValueListener(src -> syncEquippable.run());
 		canBeSheared.addValueListener(src -> syncEquippable.run());
+		assetIdField.addValueListener(src -> { if (!"None".equals(slotDrop.getValidValue())) syncEquippable.run(); });
+		overlayField.addValueListener(src -> { if (!"None".equals(slotDrop.getValidValue())) syncEquippable.run(); });
+		equipSoundField.addValueListener(src -> { if (!"None".equals(slotDrop.getValidValue())) syncEquippable.run(); });
 
 		List<String> resistLabels = new ArrayList<>();
 		resistLabels.add("None");
@@ -171,10 +216,9 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			checkSave();
 		});
 
-		// Number fields
-		int defMaxDmg = item.getDefaultComponents().getOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
-		ConfigValueNumber<Integer> maxDmg = ConfigValueNumber.forInt(
-				item.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0), defMaxDmg, 1, Integer.MAX_VALUE);
+		// Blank-when-unset Number & Text fields
+		ConfigValueNumber<Integer> maxDmg = ConfigValueNumber.forInt(100, 100, 1, Integer.MAX_VALUE);
+		maxDmg.setText(item.contains(DataComponentTypes.MAX_DAMAGE) ? String.valueOf(item.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0)) : "");
 		maxDmg.addValueListener(src -> {
 			if (updating) return;
 			int v = src.getValidValue();
@@ -191,8 +235,8 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Integer> dmg = ConfigValueNumber.forInt(
-				item.getOrDefault(DataComponentTypes.DAMAGE, 0), 0, 0, Integer.MAX_VALUE);
+		ConfigValueNumber<Integer> dmg = ConfigValueNumber.forInt(0, 0, 0, Integer.MAX_VALUE);
+		dmg.setText(item.contains(DataComponentTypes.DAMAGE) ? String.valueOf(item.getOrDefault(DataComponentTypes.DAMAGE, 0)) : "");
 		dmg.addValueListener(src -> {
 			if (updating) return;
 			ItemStack stack = localNBT.getEditableItem();
@@ -202,18 +246,17 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			}
 		});
 
-		ConfigValueNumber<Integer> repairCost = ConfigValueNumber.forInt(
-				item.getOrDefault(DataComponentTypes.REPAIR_COST, 0), 0, 0, Integer.MAX_VALUE);
+		ConfigValueNumber<Integer> repairCost = ConfigValueNumber.forInt(0, 0, 0, Integer.MAX_VALUE);
+		repairCost.setText(item.contains(DataComponentTypes.REPAIR_COST) ? String.valueOf(item.getOrDefault(DataComponentTypes.REPAIR_COST, 0)) : "");
 		repairCost.addValueListener(src -> {
 			if (updating) return;
 			localNBT.getEditableItem().set(DataComponentTypes.REPAIR_COST, src.getValidValue());
 			checkSave();
 		});
 
-		EnchantableComponent defEnch = item.getDefaultComponents().get(DataComponentTypes.ENCHANTABLE);
 		EnchantableComponent curEnch = item.get(DataComponentTypes.ENCHANTABLE);
-		ConfigValueNumber<Integer> enchantable = ConfigValueNumber.forInt(
-				curEnch == null ? 0 : curEnch.value(), defEnch == null ? 0 : defEnch.value(), 1, 100);
+		ConfigValueNumber<Integer> enchantable = ConfigValueNumber.forInt(10, 10, 1, 100);
+		enchantable.setText(curEnch != null ? String.valueOf(curEnch.value()) : "");
 		enchantable.addValueListener(src -> {
 			if (updating) return;
 			int v = src.getValidValue();
@@ -222,6 +265,52 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			else
 				localNBT.getEditableItem().set(DataComponentTypes.ENCHANTABLE, new EnchantableComponent(v));
 			checkSave();
+		});
+
+		ConfigValueText repairableField = new ConfigValueText(200,
+				formatRepairable(item.get(DataComponentTypes.REPAIRABLE)), "minecraft:diamond");
+		repairableField.addValueListener(src -> {
+			if (updating) return;
+			String raw = src.getValidValue().trim();
+			if (raw.isEmpty()) {
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.REPAIRABLE);
+				checkSave();
+				return;
+			}
+			List<RegistryEntry<Item>> entries = new ArrayList<>();
+			for (String part : raw.split(",")) {
+				String p = part.trim();
+				if (!p.isEmpty()) {
+					try {
+						Item it = Registries.ITEM.get(IdentifierInst.of(p));
+						if (it != Items.AIR)
+							entries.add(Registries.ITEM.getEntry(it));
+					} catch (Exception ignored) {}
+				}
+			}
+			if (!entries.isEmpty()) {
+				localNBT.getEditableItem().set(DataComponentTypes.REPAIRABLE, new RepairableComponent(RegistryEntryList.of(entries)));
+				checkSave();
+			}
+		});
+
+		RegistryEntry<SoundEvent> curBreak = item.get(DataComponentTypes.BREAK_SOUND);
+		ConfigValueText breakSoundField = new ConfigValueText(200,
+				curBreak != null ? curBreak.getIdAsString() : "", "minecraft:entity.item.break");
+		breakSoundField.addValueListener(src -> {
+			if (updating) return;
+			String raw = src.getValidValue().trim();
+			if (raw.isEmpty()) {
+				restoreDefault(localNBT.getEditableItem(), DataComponentTypes.BREAK_SOUND);
+				checkSave();
+			} else {
+				try {
+					Registries.SOUND_EVENT.getEntry(IdentifierInst.of(raw)).ifPresent(entry -> {
+						localNBT.getEditableItem().set(DataComponentTypes.BREAK_SOUND, entry);
+						checkSave();
+					});
+				} catch (Exception ignored) {}
+			}
 		});
 
 		Runnable refreshUI = () -> {
@@ -238,11 +327,17 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			canBeSheared.setValue(e != null && e.canBeSheared());
 			slotDrop.setValue(e == null ? "None" : titleCase(e.slot().name()));
 			resistDrop.setValue(resistLabel(s.get(DataComponentTypes.DAMAGE_RESISTANT)));
-			maxDmg.setValue(s.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0));
-			dmg.setValue(s.getOrDefault(DataComponentTypes.DAMAGE, 0));
-			repairCost.setValue(s.getOrDefault(DataComponentTypes.REPAIR_COST, 0));
+			assetIdField.setValue((e != null && e.assetId().isPresent()) ? e.assetId().get().getValue().toString() : "");
+			overlayField.setValue((e != null && e.cameraOverlay().isPresent()) ? e.cameraOverlay().get().toString() : "");
+			equipSoundField.setValue(e != null ? e.equipSound().getIdAsString() : "");
+			maxDmg.setText(s.contains(DataComponentTypes.MAX_DAMAGE) ? String.valueOf(s.getOrDefault(DataComponentTypes.MAX_DAMAGE, 0)) : "");
+			dmg.setText(s.contains(DataComponentTypes.DAMAGE) ? String.valueOf(s.getOrDefault(DataComponentTypes.DAMAGE, 0)) : "");
+			repairCost.setText(s.contains(DataComponentTypes.REPAIR_COST) ? String.valueOf(s.getOrDefault(DataComponentTypes.REPAIR_COST, 0)) : "");
 			EnchantableComponent en = s.get(DataComponentTypes.ENCHANTABLE);
-			enchantable.setValue(en == null ? 0 : en.value());
+			enchantable.setText(en != null ? String.valueOf(en.value()) : "");
+			repairableField.setValue(formatRepairable(s.get(DataComponentTypes.REPAIRABLE)));
+			RegistryEntry<SoundEvent> bs = s.get(DataComponentTypes.BREAK_SOUND);
+			breakSoundField.setValue(bs != null ? bs.getIdAsString() : "");
 			updating = false;
 			checkSave();
 		};
@@ -260,6 +355,8 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			restoreDefault(stack, DataComponentTypes.DAMAGE);
 			restoreDefault(stack, DataComponentTypes.REPAIR_COST);
 			restoreDefault(stack, DataComponentTypes.ENCHANTABLE);
+			restoreDefault(stack, DataComponentTypes.REPAIRABLE);
+			restoreDefault(stack, DataComponentTypes.BREAK_SOUND);
 			refreshUI.run();
 		}));
 		config.setConfigurable("actions", actions);
@@ -278,7 +375,7 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		config.setConfigurable("slot", new ConfigItem<>(TextInst.of("Wearable Slot"), slotDrop));
 		config.setConfigurable("resist", new ConfigItem<>(TextInst.of("Damage Resistance"), resistDrop));
 
-		// 4. Number fields with Default buttons
+		// 4. Number & Text fields with Default buttons
 		config.setConfigurable("max_damage", withDefault("Max Durability", maxDmg, () -> {
 			ItemStack stack = localNBT.getEditableItem();
 			restoreDefault(stack, DataComponentTypes.MAX_DAMAGE);
@@ -297,9 +394,26 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.ENCHANTABLE);
 			refreshUI.run();
 		}));
+		config.setConfigurable("asset_id", withDefault("Equippable: Armor Asset ID", assetIdField, () -> {
+			updating = true; assetIdField.setValue(""); updating = false; syncEquippable.run();
+		}));
+		config.setConfigurable("camera_overlay", withDefault("Equippable: Camera Overlay", overlayField, () -> {
+			updating = true; overlayField.setValue(""); updating = false; syncEquippable.run();
+		}));
+		config.setConfigurable("equip_sound", withDefault("Equippable: Equip Sound", equipSoundField, () -> {
+			updating = true; equipSoundField.setValue(""); updating = false; syncEquippable.run();
+		}));
+		config.setConfigurable("repairable", withDefault("Repairable Item IDs", repairableField, () -> {
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.REPAIRABLE);
+			refreshUI.run();
+		}));
+		config.setConfigurable("break_sound", withDefault("Break Sound ID", breakSoundField, () -> {
+			restoreDefault(localNBT.getEditableItem(), DataComponentTypes.BREAK_SOUND);
+			refreshUI.run();
+		}));
 	}
 
-	private ConfigBar withDefault(String label, ConfigValueNumber<?> field, Runnable onReset) {
+	private <T, V extends ConfigValue<T, V>> ConfigBar withDefault(String label, V field, Runnable onReset) {
 		ConfigBar row = new ConfigBar();
 		row.setConfigurable("val", new ConfigItem<>(TextInst.of(label), field));
 		row.setConfigurable("def", new ConfigButton(60, TextInst.of("Default"), btn -> onReset.run()));
