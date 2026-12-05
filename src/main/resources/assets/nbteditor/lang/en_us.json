@@ -621,7 +621,15 @@
 	"nbteditor.gear": "Gear & Wearables",
 	"nbteditor.combat": "Combat",
 	"nbteditor.consumable": "Consumable & Food",
+	"nbteditor.potion": "Potion & Stew",
 	"nbteditor.tool": "Tool",
 	"nbteditor.entity": "Entity & Spawn Egg",
-	"nbteditor.text_display": "Text Display"
+	"nbteditor.text_display": "Text Display",
+	"nbteditor.config.tooltip_components": "Tooltip Components",
+	"nbteditor.config.tooltip_components.desc": "List top-level component names on item tooltips",
+	"nbteditor.config.tooltip_components.hidden": "Hidden",
+	"nbteditor.config.tooltip_components.modified_advanced": "Modified (F3+H)",
+	"nbteditor.config.tooltip_components.modified_always": "Modified (Always)",
+	"nbteditor.config.tooltip_components.all_advanced": "All (F3+H)",
+	"nbteditor.config.tooltip_components.all_always": "All (Always)"
 }

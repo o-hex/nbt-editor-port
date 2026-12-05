@@ -102,6 +102,8 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 				DataComponentTypes.SWING_ANIMATION, DataComponentTypes.USE_EFFECTS, DataComponentTypes.INTANGIBLE_PROJECTILE);
 		addItemFactory("nbteditor.consumable", ConsumableScreen::new,
 				DataComponentTypes.FOOD, DataComponentTypes.CONSUMABLE, DataComponentTypes.USE_COOLDOWN, DataComponentTypes.USE_REMAINDER);
+		addItemFactory("nbteditor.potion", PotionScreen::new,
+				DataComponentTypes.POTION_CONTENTS, DataComponentTypes.POTION_DURATION_SCALE, DataComponentTypes.SUSPICIOUS_STEW_EFFECTS);
 		addItemFactory("nbteditor.tool", ToolScreen::new, DataComponentTypes.TOOL);
 	}
 

@@ -388,6 +388,11 @@ public class ConfigList extends ConfigGroupingVertical<Integer, ConfigList> {
 	public ConfigList addConfigurable(ConfigPath path) {
 		return setConfigurable(paths.size() - 1, path);
 	}
+	public ConfigList clearConfigurables() {
+		for (int i = paths.size() - 2; i >= 0; i--)
+			paths.remove(i);
+		return this;
+	}
 	
 	private void setListEntry(int key, ConfigListEntry entry) {
 		paths.put(key, entry);

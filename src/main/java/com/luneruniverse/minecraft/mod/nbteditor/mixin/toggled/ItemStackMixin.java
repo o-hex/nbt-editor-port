@@ -25,7 +25,7 @@ public class ItemStackMixin {
 	
 	@Inject(method = "getTooltip", at = @At("RETURN"))
 	private void getTooltip(Item.TooltipContext context, PlayerEntity player, TooltipType type, CallbackInfoReturnable<List<Text>> info) {
-		MixinLink.modifyTooltip((ItemStack) (Object) this, info.getReturnValue());
+		MixinLink.modifyTooltip((ItemStack) (Object) this, info.getReturnValue(), type.isAdvanced());
 	}
 	
 	@Shadow

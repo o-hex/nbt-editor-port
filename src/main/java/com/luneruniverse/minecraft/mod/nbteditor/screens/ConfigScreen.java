@@ -149,6 +149,37 @@ public class ConfigScreen extends TickableSupportingScreen {
 		}
 	}
 	
+	public enum ComponentTooltipMode {
+		HIDDEN("nbteditor.config.tooltip_components.hidden"),
+		MODIFIED_ADVANCED("nbteditor.config.tooltip_components.modified_advanced"),
+		MODIFIED_ALWAYS("nbteditor.config.tooltip_components.modified_always"),
+		ALL_ADVANCED("nbteditor.config.tooltip_components.all_advanced"),
+		ALL_ALWAYS("nbteditor.config.tooltip_components.all_always");
+		
+		private final Text label;
+		
+		private ComponentTooltipMode(String key) {
+			this.label = TextInst.translatable(key);
+		}
+		
+		public boolean shouldShow(boolean advanced) {
+			return switch (this) {
+				case HIDDEN -> false;
+				case MODIFIED_ADVANCED, ALL_ADVANCED -> advanced;
+				case MODIFIED_ALWAYS, ALL_ALWAYS -> true;
+			};
+		}
+		
+		public boolean isAll() {
+			return this == ALL_ADVANCED || this == ALL_ALWAYS;
+		}
+		
+		@Override
+		public String toString() {
+			return label.getString();
+		}
+	}
+	
 	public enum CreativeTabsPosition {
 		BOTTOM_LEFT("nbteditor.config.creative_tabs_pos.bottom_left"),
 		BOTTOM_CENTER("nbteditor.config.creative_tabs_pos.bottom_center"),
@@ -212,6 +243,7 @@ public class ConfigScreen extends TickableSupportingScreen {
 	private static boolean specialNumbers;
 	private static List<Alias> aliases;
 	private static ItemSizeFormat itemSizeFormat;
+	private static ComponentTooltipMode componentTooltipMode;
 	private static boolean invertedPageKeybinds;
 	private static boolean triggerBlockUpdates;
 	private static boolean warnIncompatibleProtocol;
@@ -243,6 +275,7 @@ public class ConfigScreen extends TickableSupportingScreen {
 				new Alias("clientchest", "storage"),
 				new Alias("factory signature", "sign")));
 		itemSizeFormat = ItemSizeFormat.HIDDEN;
+		componentTooltipMode = ComponentTooltipMode.MODIFIED_ADVANCED;
 		invertedPageKeybinds = false;
 		triggerBlockUpdates = true;
 		warnIncompatibleProtocol = true;
@@ -286,6 +319,8 @@ public class ConfigScreen extends TickableSupportingScreen {
 			enchantGlintFix = settings.get("enchantGlintFix").getAsBoolean();
 			recreateBlocksAndEntities = settings.get("recreateBlocksAndEntities").getAsBoolean();
 			creativeTabsPos = CreativeTabsPosition.valueOf(settings.get("creativeTabsPos").getAsString());
+			if (settings.has("tooltipComponents"))
+				componentTooltipMode = ComponentTooltipMode.valueOf(settings.get("tooltipComponents").getAsString());
 		} catch (NoSuchFileException | ClassCastException | NullPointerException e) {
 			NBTEditor.LOGGER.info("Missing some settings from settings.json, fixing ...");
 			saveSettings();
@@ -326,6 +361,7 @@ public class ConfigScreen extends TickableSupportingScreen {
 		settings.addProperty("enchantGlintFix", enchantGlintFix);
 		settings.addProperty("recreateBlocksAndEntities", recreateBlocksAndEntities);
 		settings.addProperty("creativeTabsPos", creativeTabsPos.name());
+		settings.addProperty("tooltipComponents", componentTooltipMode.name());
 		
 		try {
 			Files.write(new File(NBTEditorClient.SETTINGS_FOLDER, "settings.json").toPath(), new Gson().toJson(settings).getBytes());
@@ -404,6 +440,9 @@ public class ConfigScreen extends TickableSupportingScreen {
 	}
 	public static ItemSizeFormat getItemSizeFormat() {
 		return itemSizeFormat;
+	}
+	public static ComponentTooltipMode getComponentTooltipMode() {
+		return componentTooltipMode;
 	}
 	public static boolean isInvertedPageKeybinds() {
 		return invertedPageKeybinds;
@@ -540,6 +579,11 @@ public class ConfigScreen extends TickableSupportingScreen {
 				ConfigValueDropdown.forEnum(itemSizeFormat, ItemSizeFormat.HIDDEN, ItemSizeFormat.class)
 				.addValueListener(value -> itemSizeFormat = value.getValidValue()))
 				.setTooltip("nbteditor.config.item_size.desc"));
+		
+		guis.setConfigurable("tooltipComponents", new ConfigItem<>(TextInst.translatable("nbteditor.config.tooltip_components"),
+				ConfigValueDropdown.forEnum(componentTooltipMode, ComponentTooltipMode.MODIFIED_ADVANCED, ComponentTooltipMode.class)
+				.addValueListener(value -> componentTooltipMode = value.getValidValue()))
+				.setTooltip("nbteditor.config.tooltip_components.desc"));
 		
 		guis.setConfigurable("keyTextSize", new ConfigItem<>(TextInst.translatable("nbteditor.config.key_text_size"),
 				ConfigValueSlider.forDouble(100, keyTextSize, 0.5, 0.5, 1, 0.05, value -> TextInst.literal(String.format("%.2f", value)))

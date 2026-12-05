@@ -38,6 +38,7 @@ public class FactoryCommand extends ClientCommandGroup {
 					getChildren().add(new GearCommand());
 					getChildren().add(new CombatCommand());
 					getChildren().add(new ConsumableCommand());
+					getChildren().add(new PotionCommand());
 					getChildren().add(new ToolCommand());
 					getChildren().add(new EntityCommand());
 					getChildren().add(new TextDisplayCommand());

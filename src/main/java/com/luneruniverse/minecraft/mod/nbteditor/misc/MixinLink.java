@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Random;
 import java.util.Set;
@@ -50,17 +51,21 @@ import net.minecraft.client.gui.tooltip.TooltipComponent;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.ComponentChanges;
+import net.minecraft.component.ComponentType;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.StringNbtReader;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.ClickEvent;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextColor;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 
 // Non-mixin classes in the mixin package doesn't work well
 public class MixinLink {
@@ -255,6 +260,10 @@ public class MixinLink {
 	
 	
 	public static void modifyTooltip(ItemStack source, List<Text> tooltip) {
+		modifyTooltip(source, tooltip, MainUtil.client.options != null && MainUtil.client.options.advancedItemTooltips);
+	}
+	
+	public static void modifyTooltip(ItemStack source, List<Text> tooltip, boolean advanced) {
 		// Tooltips are requested for all items when GameJoinS2CPacket is received to setup the creative inventory's search
 		// The world doesn't exist yet, so this causes the game to freeze when an exception from this mixin breaks everything
 		if (MainUtil.client.world == null)
@@ -262,6 +271,58 @@ public class MixinLink {
 		
 		if (NBTManagers.COMPONENTS_EXIST && source.contains(MVComponentType.HIDE_TOOLTIP))
 			return;
+		
+		ConfigScreen.ComponentTooltipMode compMode = ConfigScreen.getComponentTooltipMode();
+		if (NBTManagers.COMPONENTS_EXIST && compMode.shouldShow(advanced)) {
+			List<String> compNames = new ArrayList<>();
+			if (compMode.isAll()) {
+				for (ComponentType<?> type : source.getComponents().getTypes()) {
+					Identifier id = Registries.DATA_COMPONENT_TYPE.getId(type);
+					if (id != null)
+						compNames.add(id.getNamespace().equals("minecraft") ? id.getPath() : id.toString());
+				}
+				for (Map.Entry<ComponentType<?>, Optional<?>> entry : source.getComponentChanges().entrySet()) {
+					if (entry.getValue().isEmpty()) {
+						Identifier id = Registries.DATA_COMPONENT_TYPE.getId(entry.getKey());
+						if (id != null)
+							compNames.add("!" + (id.getNamespace().equals("minecraft") ? id.getPath() : id.toString()));
+					}
+				}
+			} else {
+				for (Map.Entry<ComponentType<?>, Optional<?>> entry : source.getComponentChanges().entrySet()) {
+					Identifier id = Registries.DATA_COMPONENT_TYPE.getId(entry.getKey());
+					if (id != null) {
+						String name = id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
+						compNames.add(entry.getValue().isEmpty() ? "!" + name : name);
+					}
+				}
+			}
+			if (!compNames.isEmpty()) {
+				Collections.sort(compNames, (a, b) -> {
+					String ca = a.startsWith("!") ? a.substring(1) : a;
+					String cb = b.startsWith("!") ? b.substring(1) : b;
+					return ca.compareTo(cb);
+				});
+				MutableText line = TextInst.literal("  ").formatted(Formatting.DARK_GRAY);
+				int lineLen = 2;
+				for (int i = 0; i < compNames.size(); i++) {
+					String name = compNames.get(i);
+					boolean removed = name.startsWith("!");
+					int addLen = name.length() + (i < compNames.size() - 1 ? 2 : 0);
+					if (lineLen > 2 && lineLen + addLen > 48) {
+						tooltip.add(line);
+						line = TextInst.literal("  ").formatted(Formatting.DARK_GRAY);
+						lineLen = 2;
+					}
+					line.append(TextInst.literal(name).formatted(removed ? Formatting.RED : Formatting.GRAY));
+					if (i < compNames.size() - 1)
+						line.append(TextInst.literal(", ").formatted(Formatting.DARK_GRAY));
+					lineLen += addLen;
+				}
+				if (lineLen > 2)
+					tooltip.add(line);
+			}
+		}
 		
 		ConfigScreen.ItemSizeFormat sizeConfig = ConfigScreen.getItemSizeFormat();
 		if (sizeConfig != ConfigScreen.ItemSizeFormat.HIDDEN) {
