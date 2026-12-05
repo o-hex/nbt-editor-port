@@ -43,6 +43,7 @@ public abstract class LocalEditorScreen<L extends LocalNBT> extends OverlaySuppo
 	protected L localNBT;
 	protected L savedLocalNBT;
 	private boolean saved;
+	private final Screen backScreen;
 	
 	protected NamedTextFieldWidget name;
 	private ButtonWidget saveBtn;
@@ -53,6 +54,8 @@ public abstract class LocalEditorScreen<L extends LocalNBT> extends OverlaySuppo
 		this.savedLocalNBT = LocalNBT.copy(ref.getLocalNBT());
 		this.localNBT = LocalNBT.copy(savedLocalNBT);
 		this.saved = true;
+		Screen cur = MainUtil.client.currentScreen;
+		this.backScreen = (cur instanceof LocalEditorScreen<?> && !(this instanceof LocalFactoryScreen<?>)) ? cur : null;
 	}
 	
 	protected boolean isNameEditable() {
@@ -219,7 +222,19 @@ public abstract class LocalEditorScreen<L extends LocalNBT> extends OverlaySuppo
 	
 	@Override
 	public void close() {
-		closeSafely(ref::showParent);
+		closeSafely(() -> {
+			if (backScreen instanceof LocalFactoryScreen<?>) {
+				client.setScreen(new LocalFactoryScreen<>(ref));
+			} else if (backScreen != null) {
+				FactoryLink<L> link = getFactoryLink();
+				if (link != null)
+					client.setScreen(link.factory().apply(ItemReference.toItemStackRef(ref)));
+				else
+					client.setScreen(backScreen);
+			} else {
+				ref.showParent();
+			}
+		});
 	}
 	
 	protected void closeSafely(Runnable onClose) {

@@ -407,7 +407,8 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 	protected void initEditor() {
 		MVMisc.setKeyboardRepeatEvents(true);
 
-		int editorH = 24 + textRenderer.fontHeight * 4;
+		int availH = Math.max(160, height - 80);
+		int editorH = Math.max(110, (availH * 45) / 100);
 		textField = FormattedTextFieldWidget.create(textField, 16, 64, width - 32, editorH,
 				readDisplayText(), true, Style.EMPTY, text -> {
 					NbtCompound tag = readEntityTag();
@@ -422,7 +423,7 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		addSelectableChild(textField);
 
 		int panelY = 64 + editorH + 6;
-		ConfigPanel newPanel = addDrawableChild(new ConfigPanel(16, panelY, width - 32, Math.max(60, height - panelY - 12), config));
+		ConfigPanel newPanel = addDrawableChild(new ConfigPanel(16, panelY, width - 32, Math.max(70, height - panelY - 12), config));
 		if (panel != null)
 			newPanel.setScroll(panel.getScroll());
 		panel = newPanel;
