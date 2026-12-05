@@ -90,6 +90,10 @@ public class ClientHandledScreen extends GenericContainerScreen implements OldEv
 		return serverInv;
 	}
 	
+	protected void setSlotTextures(Identifier... textures) {
+		((ClientScreenHandler) handler).setSlotTextures(textures);
+	}
+	
 	@Override
 	protected void init() {
 		super.init();

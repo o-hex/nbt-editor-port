@@ -5,10 +5,10 @@ import org.lwjgl.glfw.GLFW;
 import com.luneruniverse.minecraft.mod.nbteditor.NBTEditorClient;
 import com.luneruniverse.minecraft.mod.nbteditor.containers.ArmorHandsContainerIO;
 import com.luneruniverse.minecraft.mod.nbteditor.containers.ContainerIO;
+import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalBlock;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalEntity;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalNBT;
-import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVTooltip;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
@@ -19,10 +19,11 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.ConfigScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.factories.LocalFactoryScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 
+import net.minecraft.block.Blocks;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.EntityType;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.SpawnEggItem;
@@ -30,6 +31,7 @@ import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 
 public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	
@@ -65,9 +67,40 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 						(li.getEditableItem().getItem() instanceof SpawnEggItem || li.getEditableItem().getItem() == Items.ARMOR_STAND)));
 		this.saved = true;
 		
+		setSlotTextures(resolveSlotTextures(localNBT, this.equipmentContainer));
+		
 		ItemStack[] contents = ContainerIO.read(localNBT);
 		for (int i = 0; i < contents.length; i++)
 			handler.getSlot(i).setStackNoCallbacks(contents[i] == null ? ItemStack.EMPTY : contents[i].copy());
+	}
+	
+	private static Identifier[] resolveSlotTextures(LocalNBT localNBT, boolean equipmentContainer) {
+		if (localNBT instanceof LocalBlock lb && lb.getBlock() == Blocks.BREWING_STAND)
+			return SlotTexture.BREWING_STAND;
+		if (localNBT instanceof LocalItem li) {
+			if (li.getEditableItem().getItem() == Items.BREWING_STAND)
+				return SlotTexture.BREWING_STAND;
+			if (li.getEditableItem().getItem() == Items.ARMOR_STAND)
+				return SlotTexture.EQUIPMENT;
+			if (li.getEditableItem().getItem() instanceof SpawnEggItem)
+				return resolveEntityTextures(MVMisc.getEntityType(li.getEditableItem()), equipmentContainer);
+		}
+		if (localNBT instanceof LocalEntity le)
+			return resolveEntityTextures(le.getEntityType(), equipmentContainer);
+		return null;
+	}
+	
+	private static Identifier[] resolveEntityTextures(EntityType<?> type, boolean equipmentContainer) {
+		if (type == EntityType.HORSE)
+			return new Identifier[] { SlotTexture.SADDLE, SlotTexture.HORSE_ARMOR };
+		if (type == EntityType.SKELETON_HORSE || type == EntityType.ZOMBIE_HORSE || type == EntityType.CAMEL
+				|| type == EntityType.DONKEY || type == EntityType.MULE)
+			return new Identifier[] { SlotTexture.SADDLE };
+		if (type == EntityType.LLAMA || type == EntityType.TRADER_LLAMA)
+			return new Identifier[] { SlotTexture.LLAMA_ARMOR };
+		if (type == EntityType.VILLAGER || type == EntityType.ALLAY || equipmentContainer)
+			return SlotTexture.EQUIPMENT;
+		return null;
 	}
 	
 	@Override
@@ -95,22 +128,6 @@ public class ContainerScreen<L extends LocalNBT> extends ClientHandledScreen {
 	@Override
 	protected Text getRenderedTitle() {
 		return saved ? title : unsavedTitle;
-	}
-
-	@Override
-	protected void drawForeground(MatrixStack matrices, int mouseX, int mouseY) {
-		super.drawForeground(matrices, mouseX, mouseY);
-		if (equipmentContainer) {
-			for (int i = 0; i < ArmorHandsContainerIO.SLOT_SHORT.length; i++) {
-				Slot slot = handler.getSlot(i);
-				if (slot.getStack().isEmpty()) {
-					String badge = ArmorHandsContainerIO.SLOT_SHORT[i];
-					int tw = textRenderer.getWidth(badge);
-					MVDrawableHelper.drawTextWithoutShadow(matrices, textRenderer, TextInst.of(badge),
-							slot.x + (16 - tw) / 2, slot.y + 4, 0xFF707070);
-				}
-			}
-		}
 	}
 
 	@Override

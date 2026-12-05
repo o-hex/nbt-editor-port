@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.util.Identifier;
 
 public class ClientScreenHandler extends GenericContainerScreenHandler {
 	
@@ -29,6 +30,13 @@ public class ClientScreenHandler extends GenericContainerScreenHandler {
 		}, SYNC_ID, MainUtil.client.player.getInventory(), new SimpleInventory(rows * 9), rows);
 		
 		slots.replaceAll(LockableSlot::new);
+	}
+	
+	public void setSlotTextures(Identifier... textures) {
+		if (textures == null)
+			return;
+		for (int i = 0; i < Math.min(textures.length, slots.size()); i++)
+			((LockableSlot) slots.get(i)).setTexture(textures[i]);
 	}
 	
 	@Override
