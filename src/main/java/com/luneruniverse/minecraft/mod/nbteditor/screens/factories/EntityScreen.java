@@ -1,6 +1,8 @@
 package com.luneruniverse.minecraft.mod.nbteditor.screens.factories;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.luneruniverse.minecraft.mod.nbteditor.containers.ContainerIO;
@@ -16,10 +18,14 @@ import com.luneruniverse.minecraft.mod.nbteditor.screens.LocalEditorScreen;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigBar;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigButton;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigCategory;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigHiddenDataNamed;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigItem;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigList;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPanel;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigPath;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValue;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueBoolean;
+import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueDropdown;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueNumber;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.configurable.ConfigValueText;
 import com.luneruniverse.minecraft.mod.nbteditor.screens.containers.ContainerScreen;
@@ -31,7 +37,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.SpawnEggItem;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
@@ -61,6 +70,34 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		ARMOR_STAND_FLAGS.put("Armor Stand: No Base Plate", "NoBasePlate");
 		ARMOR_STAND_FLAGS.put("Armor Stand: Small", "Small");
 		ARMOR_STAND_FLAGS.put("Armor Stand: Marker", "Marker");
+	}
+
+	private static String formatShortId(Identifier id) {
+		return id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
+	}
+
+	private static String toFullId(String raw) {
+		return raw.contains(":") ? raw : "minecraft:" + raw;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static ConfigValueDropdown<String> getBarDropdown(ConfigCategory cat, String bar, String key) {
+		return ((ConfigItem<ConfigValueDropdown<String>>) ((ConfigBar) cat.getConfigurable(bar)).getConfigurable(key)).getValue();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static ConfigValueNumber<Integer> getBarInt(ConfigCategory cat, String bar, String key) {
+		return ((ConfigItem<ConfigValueNumber<Integer>>) ((ConfigBar) cat.getConfigurable(bar)).getConfigurable(key)).getValue();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static ConfigValueBoolean getBarBool(ConfigCategory cat, String bar, String key) {
+		return ((ConfigItem<ConfigValueBoolean>) ((ConfigBar) cat.getConfigurable(bar)).getConfigurable(key)).getValue();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static ConfigValueText getBarText(ConfigCategory cat, String bar, String key) {
+		return ((ConfigItem<ConfigValueText>) ((ConfigBar) cat.getConfigurable(bar)).getConfigurable(key)).getValue();
 	}
 
 	private final ConfigCategory config;
@@ -165,6 +202,158 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
+		// Build sorted status effect & entity type lists
+		List<String> effectNames = new ArrayList<>();
+		Registries.STATUS_EFFECT.streamEntries().forEach(e -> effectNames.add(formatShortId(e.registryKey().getValue())));
+		effectNames.sort(String::compareToIgnoreCase);
+		String firstEffect = effectNames.isEmpty() ? "speed" : effectNames.get(0);
+
+		List<String> entityNames = new ArrayList<>();
+		Registries.ENTITY_TYPE.streamEntries().forEach(e -> entityNames.add(formatShortId(e.registryKey().getValue())));
+		entityNames.sort(String::compareToIgnoreCase);
+		String firstEntity = entityNames.contains("skeleton") ? "skeleton" : (entityNames.isEmpty() ? "zombie" : entityNames.get(0));
+
+		// Active Potion Effects (active_effects)
+		ConfigCategory effectTemplate = new ConfigCategory();
+		ConfigBar effRow1 = new ConfigBar();
+		effRow1.setConfigurable("effect", new ConfigItem<>(TextInst.of("Effect"),
+				ConfigValueDropdown.forList(firstEffect, firstEffect, effectNames)));
+		effRow1.setConfigurable("amp", new ConfigItem<>(TextInst.of("Amp"),
+				ConfigValueNumber.forInt(0, 0, 0, 255)));
+		effRow1.setConfigurable("dur", new ConfigItem<>(TextInst.of("Ticks (-1=Inf)"),
+				ConfigValueNumber.forInt(-1, -1, -1, Integer.MAX_VALUE)));
+		effectTemplate.setConfigurable("row1", effRow1);
+		ConfigBar effRow2 = new ConfigBar();
+		effRow2.setConfigurable("ambient", new ConfigItem<>(TextInst.of("Ambient"),
+				new ConfigValueBoolean(false, false, 55, TextInst.of("Yes"), TextInst.of("No"))));
+		effRow2.setConfigurable("particles", new ConfigItem<>(TextInst.of("Particles"),
+				new ConfigValueBoolean(true, true, 55, TextInst.of("Yes"), TextInst.of("No"))));
+		effRow2.setConfigurable("icon", new ConfigItem<>(TextInst.of("Icon"),
+				new ConfigValueBoolean(true, true, 55, TextInst.of("Yes"), TextInst.of("No"))));
+		effectTemplate.setConfigurable("row2", effRow2);
+
+		ConfigList activeEffectsList = new ConfigList(TextInst.of("Active Potion Effects"), false, effectTemplate);
+		Runnable loadEffects = () -> {
+			activeEffectsList.clearConfigurables();
+			NbtList list = readEntityTag().getListOrEmpty("active_effects");
+			for (NbtElement el : list) {
+				if (!(el instanceof NbtCompound eff)) continue;
+				ConfigCategory entry = effectTemplate.clone(true);
+				String rawId = eff.getString("id").orElse(firstEffect);
+				String shortId = rawId.startsWith("minecraft:") ? rawId.substring("minecraft:".length()) : rawId;
+				if (effectNames.contains(shortId))
+					getBarDropdown(entry, "row1", "effect").setValue(shortId);
+				getBarInt(entry, "row1", "amp").setValue(eff.getByte("amplifier").orElse((byte) 0) & 0xFF);
+				getBarInt(entry, "row1", "dur").setValue(eff.getInt("duration").orElse(-1));
+				getBarBool(entry, "row2", "ambient").setValue(eff.getBoolean("ambient").orElse(false));
+				getBarBool(entry, "row2", "particles").setValue(eff.getBoolean("show_particles").orElse(true));
+				getBarBool(entry, "row2", "icon").setValue(eff.getBoolean("show_icon").orElse(true));
+				activeEffectsList.addConfigurable(entry);
+			}
+		};
+		loadEffects.run();
+		activeEffectsList.addValueListener(src -> {
+			if (updating) return;
+			NbtList newList = new NbtList();
+			for (ConfigPath path : activeEffectsList.getConfigurables().values()) {
+				ConfigCategory entry = (ConfigCategory) path;
+				NbtCompound eff = new NbtCompound();
+				eff.putString("id", toFullId(getBarDropdown(entry, "row1", "effect").getValidValue()));
+				int amp = getBarInt(entry, "row1", "amp").isValueValid() ? getBarInt(entry, "row1", "amp").getValidValue() : 0;
+				int dur = getBarInt(entry, "row1", "dur").isValueValid() ? getBarInt(entry, "row1", "dur").getValidValue() : -1;
+				eff.putByte("amplifier", (byte) Math.max(0, Math.min(255, amp)));
+				eff.putInt("duration", dur);
+				eff.putBoolean("ambient", getBarBool(entry, "row2", "ambient").getValidValue());
+				eff.putBoolean("show_particles", getBarBool(entry, "row2", "particles").getValidValue());
+				eff.putBoolean("show_icon", getBarBool(entry, "row2", "icon").getValidValue());
+				newList.add(eff);
+			}
+			NbtCompound cur = readEntityTag();
+			if (newList.isEmpty())
+				cur.remove("active_effects");
+			else
+				cur.put("active_effects", newList);
+			writeEntityTag(cur);
+			checkSave();
+		});
+
+		// Passengers (Passengers list)
+		ConfigCategory passVisible = new ConfigCategory();
+		ConfigBar passRow1 = new ConfigBar();
+		passRow1.setConfigurable("type", new ConfigItem<>(TextInst.of("Entity"),
+				ConfigValueDropdown.forList(firstEntity, firstEntity, entityNames)));
+		passRow1.setConfigurable("name", new ConfigItem<>(TextInst.of("Name"),
+				new ConfigValueText(120, "", "Optional name")));
+		passVisible.setConfigurable("row1", passRow1);
+		ConfigBar passRow2 = new ConfigBar();
+		passRow2.setConfigurable("no_ai", new ConfigItem<>(TextInst.of("NoAI"),
+				new ConfigValueBoolean(false, false, 50, TextInst.of("Yes"), TextInst.of("No"))));
+		passRow2.setConfigurable("silent", new ConfigItem<>(TextInst.of("Silent"),
+				new ConfigValueBoolean(false, false, 50, TextInst.of("Yes"), TextInst.of("No"))));
+		passRow2.setConfigurable("invuln", new ConfigItem<>(TextInst.of("Invuln"),
+				new ConfigValueBoolean(false, false, 50, TextInst.of("Yes"), TextInst.of("No"))));
+		passVisible.setConfigurable("row2", passRow2);
+
+		ConfigHiddenDataNamed<ConfigCategory, NbtCompound> passTemplate = new ConfigHiddenDataNamed<>(
+				passVisible, new NbtCompound(), (d, defs) -> defs ? new NbtCompound() : d.copy());
+		ConfigList passengersList = new ConfigList(TextInst.of("Passengers"), false, passTemplate);
+		Runnable loadPassengers = () -> {
+			passengersList.clearConfigurables();
+			NbtList list = readEntityTag().getListOrEmpty("Passengers");
+			for (NbtElement el : list) {
+				if (!(el instanceof NbtCompound pNbt)) continue;
+				ConfigHiddenDataNamed<ConfigCategory, NbtCompound> hidden = passTemplate.clone(true);
+				hidden.setData(pNbt.copy());
+				ConfigCategory entry = hidden.getVisible();
+				String rawId = pNbt.getString("id").orElse(firstEntity);
+				String shortId = rawId.startsWith("minecraft:") ? rawId.substring("minecraft:".length()) : rawId;
+				if (entityNames.contains(shortId))
+					getBarDropdown(entry, "row1", "type").setValue(shortId);
+				String pName = "";
+				if (pNbt.contains("CustomName")) {
+					try {
+						Text parsed = TextInst.fromNbtElement(pNbt.get("CustomName"));
+						if (parsed != null) pName = parsed.getString();
+					} catch (Exception ignored) {}
+				}
+				getBarText(entry, "row1", "name").setValue(pName);
+				getBarBool(entry, "row2", "no_ai").setValue(pNbt.getBoolean("NoAI").orElse(false));
+				getBarBool(entry, "row2", "silent").setValue(pNbt.getBoolean("Silent").orElse(false));
+				getBarBool(entry, "row2", "invuln").setValue(pNbt.getBoolean("Invulnerable").orElse(false));
+				passengersList.addConfigurable(hidden);
+			}
+		};
+		loadPassengers.run();
+		passengersList.addValueListener(src -> {
+			if (updating) return;
+			NbtList newList = new NbtList();
+			for (ConfigPath path : passengersList.getConfigurables().values()) {
+				@SuppressWarnings("unchecked")
+				ConfigHiddenDataNamed<ConfigCategory, NbtCompound> hidden =
+						(ConfigHiddenDataNamed<ConfigCategory, NbtCompound>) path;
+				ConfigCategory entry = hidden.getVisible();
+				NbtCompound pNbt = hidden.getData() != null ? hidden.getData().copy() : new NbtCompound();
+				pNbt.putString("id", toFullId(getBarDropdown(entry, "row1", "type").getValidValue()));
+				String pName = getBarText(entry, "row1", "name").getValidValue().trim();
+				if (pName.isEmpty())
+					pNbt.remove("CustomName");
+				else
+					pNbt.put("CustomName", TextInst.toNbtElement(TextInst.of(pName)));
+				if (getBarBool(entry, "row2", "no_ai").getValidValue()) pNbt.putBoolean("NoAI", true); else pNbt.remove("NoAI");
+				if (getBarBool(entry, "row2", "silent").getValidValue()) pNbt.putBoolean("Silent", true); else pNbt.remove("Silent");
+				if (getBarBool(entry, "row2", "invuln").getValidValue()) pNbt.putBoolean("Invulnerable", true); else pNbt.remove("Invulnerable");
+				hidden.setData(pNbt.copy());
+				newList.add(pNbt);
+			}
+			NbtCompound cur = readEntityTag();
+			if (newList.isEmpty())
+				cur.remove("Passengers");
+			else
+				cur.put("Passengers", newList);
+			writeEntityTag(cur);
+			checkSave();
+		});
+
 		Runnable refreshUI = () -> {
 			updating = true;
 			NbtCompound cur = readEntityTag();
@@ -179,6 +368,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			fuseField.setText(cur.contains(fk) ? String.valueOf(cur.getShort(fk).orElse((short) 80)) : "");
 			String ek = getExplosionKey(cur);
 			explosionPowerField.setText(cur.contains(ek) ? String.valueOf(cur.getByte(ek).orElse((byte) 1)) : "");
+			loadEffects.run();
+			loadPassengers.run();
 			updating = false;
 			checkSave();
 		};
@@ -200,6 +391,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			cur.remove("fuse");
 			cur.remove("ExplosionPower");
 			cur.remove("ExplosionRadius");
+			cur.remove("active_effects");
+			cur.remove("Passengers");
 			if (isSpawnEgg)
 				cur.putString("id", defaultEntityId);
 			writeEntityTag(cur);
@@ -265,6 +458,10 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			writeEntityTag(cur);
 			refreshUI.run();
 		}));
+
+		// 4. Active Potion Effects & Passengers
+		config.setConfigurable("active_effects", activeEffectsList);
+		config.setConfigurable("passengers", passengersList);
 	}
 
 	private <T, V extends ConfigValue<T, V>> ConfigBar withDefault(String label, V field, Runnable onReset) {
