@@ -86,6 +86,7 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 		addFactory("nbteditor.attributes", AttributesCommand.ATTRIBUTES_FILTER, AttributesScreen::new);
 		addFactory("nbteditor.block_states", BlockStatesCommand.BLOCK_FILTER, BlockStatesScreen::new);
 		addFactory("nbteditor.entity", EntityScreen::isSupported, EntityScreen::new);
+		addFactory("nbteditor.text_display", TextDisplayScreen::isSupported, TextDisplayScreen::new);
 		addItemFactory("nbteditor.appearance", AppearanceScreen::new,
 				DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, DataComponentTypes.RARITY,
 				DataComponentTypes.ITEM_MODEL, DataComponentTypes.DYED_COLOR, DataComponentTypes.TOOLTIP_STYLE);
