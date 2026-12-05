@@ -435,6 +435,49 @@ public class FormattedTextFieldWidget extends GroupWidget {
 						rgb -> applyStyleChange(style -> style.withColor(rgb), true));
 			}
 		}
+		private void showGradient(boolean shadow) {
+			String full = getText();
+			int start = getSelStart();
+			int end = getSelEnd();
+			String sample = (start != end) ? full.substring(start, end) : full;
+			InputOverlay.show(
+					TextInst.of(shadow ? "Shadow Gradient / Rainbow" : "Gradient / Rainbow"),
+					new GradientSelectorWidget.GradientInput(sample),
+					spec -> applyGradient(spec, shadow));
+		}
+		private void applyGradient(GradientSelectorWidget.GradientSpec spec, boolean shadow) {
+			String full = getText();
+			if (full.isEmpty())
+				return;
+			int start = getSelStart();
+			int end = getSelEnd();
+			if (start == end) {
+				start = 0;
+				end = full.length();
+			}
+			int visibleCount = 0;
+			for (int i = start; i < end; i++) {
+				if (!Character.isWhitespace(full.charAt(i)))
+					visibleCount++;
+			}
+			if (visibleCount == 0)
+				return;
+			Style endStyle = getStyle(end);
+			int visIdx = 0;
+			for (int i = start; i < end; i++) {
+				if (Character.isWhitespace(full.charAt(i)))
+					continue;
+				int rgb = spec.colorAt(visIdx++, visibleCount) & 0xFFFFFF;
+				Style cur = getStyle(i);
+				setStyle(i, shadow ? cur.withShadowColor(rgb | 0xFF000000) : cur.withColor(rgb));
+			}
+			if (end < full.length())
+				setStyle(end, endStyle);
+			markUndo();
+			onEdit("", start, 0);
+			generateLines();
+			onChange.accept(text);
+		}
 		private void showEvents() {
 			Style initialStyle = getInitialCustomStyle();
 			OverlaySupportingScreen.setOverlayStatic(new EventEditorWidget(
@@ -520,6 +563,7 @@ public class FormattedTextFieldWidget extends GroupWidget {
 			if (MVMisc.hasControlDown() && MVMisc.hasShiftDown()) {
 				switch (input.key()) {
 					case GLFW.GLFW_KEY_C -> showCustomColor(hasShadowKeyDown());
+					case GLFW.GLFW_KEY_G -> showGradient(hasShadowKeyDown());
 					case GLFW.GLFW_KEY_E -> showEvents();
 					case GLFW.GLFW_KEY_I -> showInsertion();
 					case GLFW.GLFW_KEY_F -> showFont();
@@ -800,6 +844,10 @@ public class FormattedTextFieldWidget extends GroupWidget {
 					TextInst.literal("F"), // Gets replaced before rendering
 					btn -> field.showFont(),
 					createFormatButtonTooltip("font", false)));
+			addWidget(MVMisc.newButton(afterColorsX + 24 + 5 * 20 + 4 + 20 * 3 + 4 + 24, y, 20, 20,
+					TextInst.literal("G").setStyle(Style.EMPTY.withColor(0xFF77CC).withBold(true)),
+					btn -> field.showGradient(hasShadowKeyDown()),
+					new MVTooltip(TextInst.of("Gradient / Rainbow (Ctrl+Shift+G, Alt for Shadow)"))));
 		}
 	}
 	private MVTooltip createColorButtonTooltip(Formatting color) {

@@ -77,10 +77,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 		boolean isArmorStand = isArmorStand();
 		NbtCompound tag = readEntityTag();
 
-		// Text & number fields (declared before actionBar so reset can refresh them)
 		String defaultEntityId = getDefaultEntityId();
-		String curEntityId = tag.getString("id").orElse(defaultEntityId);
-		ConfigValueText entityIdField = new ConfigValueText(200, curEntityId, defaultEntityId);
+		ConfigValueText entityIdField = new ConfigValueText(200, tag.getString("id").orElse(""), defaultEntityId);
 		if (isSpawnEgg) {
 			entityIdField.addValueListener(src -> {
 				if (updating) return;
@@ -98,21 +96,9 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			});
 		}
 
-		ConfigValueText customNameField = new ConfigValueText(200, tag.getString("CustomName").orElse(""), "Entity Name");
-		customNameField.addValueListener(src -> {
-			if (updating) return;
-			String raw = src.getValidValue();
-			NbtCompound cur = readEntityTag();
-			if (raw.isEmpty())
-				cur.remove("CustomName");
-			else
-				cur.putString("CustomName", raw);
-			writeEntityTag(cur);
-			checkSave();
-		});
-
-		ConfigValueNumber<Double> healthField = ConfigValueNumber.forDouble(
-				(double) tag.getFloat("Health").orElse(20.0f), 20.0, 0.0, 1000000.0);
+		// Blank-when-unset numeric fields with dim placeholder hints
+		ConfigValueNumber<Double> healthField = ConfigValueNumber.forDouble(20.0, 20.0, 0.0, 1000000.0);
+		healthField.setText(tag.contains("Health") ? String.valueOf(tag.getFloat("Health").orElse(20.0f)) : "");
 		healthField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -121,8 +107,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Double> absorptionField = ConfigValueNumber.forDouble(
-				(double) tag.getFloat("AbsorptionAmount").orElse(0.0f), 0.0, 0.0, 1000000.0);
+		ConfigValueNumber<Double> absorptionField = ConfigValueNumber.forDouble(0.0, 0.0, 0.0, 1000000.0);
+		absorptionField.setText(tag.contains("AbsorptionAmount") ? String.valueOf(tag.getFloat("AbsorptionAmount").orElse(0.0f)) : "");
 		absorptionField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -131,8 +117,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Integer> ageField = ConfigValueNumber.forInt(
-				tag.getInt("Age").orElse(0), 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
+		ConfigValueNumber<Integer> ageField = ConfigValueNumber.forInt(0, 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
+		ageField.setText(tag.contains("Age") ? String.valueOf(tag.getInt("Age").orElse(0)) : "");
 		ageField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -141,8 +127,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Integer> fireField = ConfigValueNumber.forInt(
-				(int) tag.getShort("Fire").orElse((short) 0), 0, Short.MIN_VALUE, Short.MAX_VALUE);
+		ConfigValueNumber<Integer> fireField = ConfigValueNumber.forInt(0, 0, Short.MIN_VALUE, Short.MAX_VALUE);
+		fireField.setText(tag.contains("Fire") ? String.valueOf(tag.getShort("Fire").orElse((short) 0)) : "");
 		fireField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -151,8 +137,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Integer> fuseField = ConfigValueNumber.forInt(
-				(int) tag.getShort("Fuse").orElse((short) 80), 80, 0, Short.MAX_VALUE);
+		ConfigValueNumber<Integer> fuseField = ConfigValueNumber.forInt(80, 80, 0, Short.MAX_VALUE);
+		fuseField.setText(tag.contains("Fuse") ? String.valueOf(tag.getShort("Fuse").orElse((short) 80)) : "");
 		fuseField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -161,8 +147,8 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			checkSave();
 		});
 
-		ConfigValueNumber<Integer> explosionPowerField = ConfigValueNumber.forInt(
-				(int) tag.getByte("ExplosionPower").orElse((byte) 1), 1, 0, 127);
+		ConfigValueNumber<Integer> explosionPowerField = ConfigValueNumber.forInt(1, 1, 0, 127);
+		explosionPowerField.setText(tag.contains("ExplosionPower") ? String.valueOf(tag.getByte("ExplosionPower").orElse((byte) 1)) : "");
 		explosionPowerField.addValueListener(src -> {
 			if (updating) return;
 			NbtCompound cur = readEntityTag();
@@ -176,14 +162,13 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			NbtCompound cur = readEntityTag();
 			for (Map.Entry<String, ConfigValueBoolean> e : toggles.entrySet())
 				e.getValue().setValue(cur.getBoolean(e.getKey()).orElse(false));
-			entityIdField.setValue(cur.getString("id").orElse(defaultEntityId));
-			customNameField.setValue(cur.getString("CustomName").orElse(""));
-			healthField.setValue((double) cur.getFloat("Health").orElse(20.0f));
-			absorptionField.setValue((double) cur.getFloat("AbsorptionAmount").orElse(0.0f));
-			ageField.setValue(cur.getInt("Age").orElse(0));
-			fireField.setValue((int) cur.getShort("Fire").orElse((short) 0));
-			fuseField.setValue((int) cur.getShort("Fuse").orElse((short) 80));
-			explosionPowerField.setValue((int) cur.getByte("ExplosionPower").orElse((byte) 1));
+			entityIdField.setValue(cur.getString("id").orElse(""));
+			healthField.setText(cur.contains("Health") ? String.valueOf(cur.getFloat("Health").orElse(20.0f)) : "");
+			absorptionField.setText(cur.contains("AbsorptionAmount") ? String.valueOf(cur.getFloat("AbsorptionAmount").orElse(0.0f)) : "");
+			ageField.setText(cur.contains("Age") ? String.valueOf(cur.getInt("Age").orElse(0)) : "");
+			fireField.setText(cur.contains("Fire") ? String.valueOf(cur.getShort("Fire").orElse((short) 0)) : "");
+			fuseField.setText(cur.contains("Fuse") ? String.valueOf(cur.getShort("Fuse").orElse((short) 80)) : "");
+			explosionPowerField.setText(cur.contains("ExplosionPower") ? String.valueOf(cur.getByte("ExplosionPower").orElse((byte) 1)) : "");
 			updating = false;
 			checkSave();
 		};
@@ -208,8 +193,10 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 			writeEntityTag(cur);
 			refreshUI.run();
 		}));
+		actionBar.setConfigurable("edit_name", new ConfigButton(130, TextInst.of("Edit Entity Name"), btn ->
+				closeSafely(() -> client.setScreen(new EntityNameScreen<>(ref)))));
 		if (ContainerIO.isContainer(localNBT)) {
-			actionBar.setConfigurable("equip", new ConfigButton(140, TextInst.of("Equipment Slots"), btn ->
+			actionBar.setConfigurable("equip", new ConfigButton(130, TextInst.of("Equipment Slots"), btn ->
 					closeSafely(() -> ContainerScreen.show(ref))));
 		}
 		config.setConfigurable("actions", actionBar);
@@ -228,12 +215,6 @@ public class EntityScreen<L extends LocalNBT> extends LocalEditorScreen<L> {
 				refreshUI.run();
 			}));
 		}
-		config.setConfigurable("custom_name", withDefault("Entity Custom Name", customNameField, () -> {
-			NbtCompound cur = readEntityTag();
-			cur.remove("CustomName");
-			writeEntityTag(cur);
-			refreshUI.run();
-		}));
 		config.setConfigurable("health", withDefault("Health", healthField, () -> {
 			NbtCompound cur = readEntityTag();
 			cur.remove("Health");
