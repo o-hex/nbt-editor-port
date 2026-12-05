@@ -25,6 +25,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.commands.get.GetLostItemCommand
 import com.luneruniverse.minecraft.mod.nbteditor.containers.ContainerIO;
 import com.luneruniverse.minecraft.mod.nbteditor.mixin.ChatScreenAccessor;
 import com.luneruniverse.minecraft.mod.nbteditor.mixin.HandledScreenAccessor;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.EditableText;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVComponentType;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVDrawableHelper;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.MVMisc;
@@ -60,7 +61,6 @@ import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.ClickEvent;
-import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextColor;
@@ -303,7 +303,7 @@ public class MixinLink {
 					String cb = b.startsWith("!") ? b.substring(1) : b;
 					return ca.compareTo(cb);
 				});
-				MutableText line = TextInst.literal("  ").formatted(Formatting.DARK_GRAY);
+				EditableText line = TextInst.literal("  ").formatted(Formatting.DARK_GRAY);
 				int lineLen = 2;
 				for (int i = 0; i < compNames.size(); i++) {
 					String name = compNames.get(i);
