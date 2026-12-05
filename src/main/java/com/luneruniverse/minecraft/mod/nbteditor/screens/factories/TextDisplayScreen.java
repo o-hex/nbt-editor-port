@@ -320,16 +320,28 @@ public class TextDisplayScreen<L extends LocalNBT> extends LocalEditorScreen<L> 
 		config.setConfigurable("billboard", new ConfigItem<>(TextInst.of("Billboard Mode"), billboard));
 		config.setConfigurable("alignment", new ConfigItem<>(TextInst.of("Text Alignment"), alignment));
 
+		java.util.function.BiConsumer<Integer, Float> resetTransformAxis = (idx, defVal) -> {
+			NbtCompound c = readEntityTag();
+			float[] t = readTransform(c);
+			t[idx] = defVal;
+			if (t[0] == 1.0f && t[1] == 1.0f && t[2] == 1.0f && t[3] == 0.0f && t[4] == 0.0f && t[5] == 0.0f)
+				c.remove("transformation");
+			else
+				writeTransform(c, t[0], t[1], t[2], t[3], t[4], t[5]);
+			writeEntityTag(c);
+			refreshUI.run();
+		};
+
 		// 4. Fields with Default buttons
 		config.setConfigurable("bg", withDefault("Background (#AARRGGBB)", bgHex, () -> { NbtCompound c = readEntityTag(); c.remove("background"); writeEntityTag(c); refreshUI.run(); }));
 		config.setConfigurable("line_width", withDefault("Line Width", lineWidth, () -> { NbtCompound c = readEntityTag(); c.remove("line_width"); writeEntityTag(c); refreshUI.run(); }));
 		config.setConfigurable("opacity", withDefault("Text Opacity (0..255)", opacity, () -> { NbtCompound c = readEntityTag(); c.remove("text_opacity"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("scale_x", withDefault("Scale X (or Uniform)", scaleX, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("scale_y", withDefault("Scale Y", scaleY, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("scale_z", withDefault("Scale Z", scaleZ, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("off_y", withDefault("Offset Y (Height)", offY, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("off_x", withDefault("Offset X", offX, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
-		config.setConfigurable("off_z", withDefault("Offset Z", offZ, () -> { NbtCompound c = readEntityTag(); c.remove("transformation"); writeEntityTag(c); refreshUI.run(); }));
+		config.setConfigurable("scale_x", withDefault("Scale X (or Uniform)", scaleX, () -> resetTransformAxis.accept(0, 1.0f)));
+		config.setConfigurable("scale_y", withDefault("Scale Y", scaleY, () -> resetTransformAxis.accept(1, 1.0f)));
+		config.setConfigurable("scale_z", withDefault("Scale Z", scaleZ, () -> resetTransformAxis.accept(2, 1.0f)));
+		config.setConfigurable("off_y", withDefault("Offset Y (Height)", offY, () -> resetTransformAxis.accept(4, 0.0f)));
+		config.setConfigurable("off_x", withDefault("Offset X", offX, () -> resetTransformAxis.accept(3, 0.0f)));
+		config.setConfigurable("off_z", withDefault("Offset Z", offZ, () -> resetTransformAxis.accept(5, 0.0f)));
 		config.setConfigurable("view_range", withDefault("View Range Multiplier", viewRange, () -> { NbtCompound c = readEntityTag(); c.remove("view_range"); writeEntityTag(c); refreshUI.run(); }));
 		config.setConfigurable("shadow_radius", withDefault("Shadow Radius", shadowRadius, () -> { NbtCompound c = readEntityTag(); c.remove("shadow_radius"); writeEntityTag(c); refreshUI.run(); }));
 		config.setConfigurable("shadow_strength", withDefault("Shadow Strength", shadowStrength, () -> { NbtCompound c = readEntityTag(); c.remove("shadow_strength"); writeEntityTag(c); refreshUI.run(); }));

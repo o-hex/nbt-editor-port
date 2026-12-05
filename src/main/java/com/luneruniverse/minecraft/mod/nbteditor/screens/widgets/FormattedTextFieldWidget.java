@@ -564,8 +564,8 @@ public class FormattedTextFieldWidget extends GroupWidget {
 
 			if (MVMisc.hasControlDown() && MVMisc.hasShiftDown()) {
 				switch (input.key()) {
-					case GLFW.GLFW_KEY_C -> showCustomColor(hasShadowKeyDown());
-					case GLFW.GLFW_KEY_G -> showGradient(hasShadowKeyDown());
+					case GLFW.GLFW_KEY_C -> showCustomColor(isShadowMode());
+					case GLFW.GLFW_KEY_G -> showGradient(isShadowMode());
 					case GLFW.GLFW_KEY_E -> showEvents();
 					case GLFW.GLFW_KEY_I -> showInsertion();
 					case GLFW.GLFW_KEY_F -> showFont();
@@ -753,10 +753,17 @@ public class FormattedTextFieldWidget extends GroupWidget {
 		return create(prev, x, y, width, height, TextUtil.joinLines(lines), true, base, text -> onChange.accept(TextUtil.splitText(text)));
 	}
 	
-	private static boolean hasShadowKeyDown() {
-		// 1.21.11: Screen.hasAltDown() removed
-		return StyleUtil.SHADOW_COLOR_EXISTS && MVMisc.hasAltDown();
+	private static boolean shadowMode = false;
+	private static boolean isShadowMode() {
+		return StyleUtil.SHADOW_COLOR_EXISTS && (shadowMode || MVMisc.hasAltDown());
 	}
+	private static Text shadowBtnLabel() {
+		return shadowMode
+				? TextInst.literal("S").setStyle(Style.EMPTY.withColor(0xFFCC33).withBold(true))
+				: TextInst.literal("S").formatted(Formatting.GRAY);
+	}
+	
+	private ButtonWidget shadowBtn;
 	
 	private int x;
 	private int y;
@@ -779,13 +786,13 @@ public class FormattedTextFieldWidget extends GroupWidget {
 		addTickable(field);
 	}
 	private void init() {
-		if (width < 16 * 20 + (ConfigScreen.isHideFormatButtons() ? 0 : 20 + 4 + 5 * 20 + (4 + 20) * 2)) {
+		if (width < 16 * 20 + (ConfigScreen.isHideFormatButtons() ? 0 : 20 + 4 + 5 * 20 + (4 + 20) * 2 + 44)) {
 			colors = addElement(new ButtonDropdownWidget(x, y, 20, 20, TextInst.literal("⬛").formatted(Formatting.AQUA), 20, 20));
 			for (Formatting formatting : Formatting.values()) {
 				if (!formatting.isColor())
 					break;
 				colors.addButton(TextInst.literal("⬛").formatted(formatting), btn -> {
-					field.applyColor(formatting, hasShadowKeyDown());
+					field.applyColor(formatting, isShadowMode());
 					colors.setOpen(false);
 				}, createColorButtonTooltip(formatting));
 			}
@@ -797,7 +804,7 @@ public class FormattedTextFieldWidget extends GroupWidget {
 				if (!formatting.isColor())
 					break;
 				addWidget(MVMisc.newButton(x + i * 20, y, 20, 20, TextInst.literal("⬛").formatted(formatting),
-						btn -> field.applyColor(formatting, hasShadowKeyDown()), createColorButtonTooltip(formatting)));
+						btn -> field.applyColor(formatting, isShadowMode()), createColorButtonTooltip(formatting)));
 				i++;
 			}
 		}
@@ -831,7 +838,7 @@ public class FormattedTextFieldWidget extends GroupWidget {
 			
 			addWidget(MVMisc.newButton(afterColorsX, y, 20, 20,
 					TextInst.literal("⬛").setStyle(Style.EMPTY.withColor(0x9999C0).withFormatting(Formatting.ITALIC)),
-					btn -> field.showCustomColor(hasShadowKeyDown()),
+					btn -> field.showCustomColor(isShadowMode()),
 					createFormatButtonTooltip("custom_color", true)));
 			
 			addWidget(MVMisc.newButton(afterColorsX + 24 + 5 * 20 + 4, y, 20, 20,
@@ -848,8 +855,17 @@ public class FormattedTextFieldWidget extends GroupWidget {
 					createFormatButtonTooltip("font", false)));
 			addWidget(MVMisc.newButton(afterColorsX + 24 + 5 * 20 + 4 + 20 * 3 + 4 + 24, y, 20, 20,
 					TextInst.literal("G").setStyle(Style.EMPTY.withColor(0xFF77CC).withBold(true)),
-					btn -> field.showGradient(hasShadowKeyDown()),
-					new MVTooltip(TextInst.of("Gradient / Rainbow (Ctrl+Shift+G, Alt for Shadow)"))));
+					btn -> field.showGradient(isShadowMode()),
+					new MVTooltip(TextInst.of("Gradient / Rainbow (Ctrl+Shift+G, toggle S for Shadow)"))));
+			if (StyleUtil.SHADOW_COLOR_EXISTS) {
+				shadowBtn = addWidget(MVMisc.newButton(afterColorsX + 24 + 5 * 20 + 4 + 20 * 3 + 4 + 44, y, 20, 20,
+						shadowBtnLabel(),
+						btn -> {
+							shadowMode = !shadowMode;
+							btn.setMessage(shadowBtnLabel());
+						},
+						new MVTooltip(TextInst.of("Toggle Shadow Color Mode (colors & gradients apply to shadow)"))));
+			}
 		}
 	}
 	private MVTooltip createColorButtonTooltip(Formatting color) {
