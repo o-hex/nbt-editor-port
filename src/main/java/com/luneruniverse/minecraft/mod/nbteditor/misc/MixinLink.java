@@ -53,6 +53,8 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtElement;
@@ -271,6 +273,11 @@ public class MixinLink {
 			return;
 		
 		if (NBTManagers.COMPONENTS_EXIST && source.contains(MVComponentType.HIDE_TOOLTIP))
+			return;
+		TooltipDisplayComponent tooltipDisplay = source.get(DataComponentTypes.TOOLTIP_DISPLAY);
+		if (tooltipDisplay != null && tooltipDisplay.hideTooltip())
+			return;
+		if (tooltip == null || tooltip.isEmpty())
 			return;
 		
 		ConfigScreen.ComponentTooltipMode compMode = ConfigScreen.getComponentTooltipMode();
