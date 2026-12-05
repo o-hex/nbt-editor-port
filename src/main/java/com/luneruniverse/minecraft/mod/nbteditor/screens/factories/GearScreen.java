@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.luneruniverse.minecraft.mod.nbteditor.localnbt.LocalItem;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.DynamicRegistryManagerHolder;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IdentifierInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.ScreenTexts;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
@@ -36,8 +37,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.equipment.EquipmentAssetKeys;
+import net.minecraft.item.equipment.trim.ArmorTrim;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -313,6 +319,112 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			}
 		});
 
+		// Armor Trim dynamic registries
+		Map<String, RegistryEntry<ArmorTrimPattern>> trimPatterns = new LinkedHashMap<>();
+		List<String> patternLabels = new ArrayList<>();
+		patternLabels.add("None");
+		DynamicRegistryManagerHolder.get().getOptional(RegistryKeys.TRIM_PATTERN).ifPresent(reg -> {
+			List<Map.Entry<String, RegistryEntry<ArmorTrimPattern>>> entries = new ArrayList<>();
+			reg.streamEntries().forEach(entry -> {
+				Identifier id = entry.registryKey().getValue();
+				String label = id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+				entries.add(Map.entry(label, entry));
+			});
+			entries.sort((a, b) -> a.getKey().compareToIgnoreCase(b.getKey()));
+			for (Map.Entry<String, RegistryEntry<ArmorTrimPattern>> e : entries) {
+				trimPatterns.put(e.getKey(), e.getValue());
+				patternLabels.add(e.getKey());
+			}
+		});
+
+		Map<String, RegistryEntry<ArmorTrimMaterial>> trimMaterials = new LinkedHashMap<>();
+		List<String> materialLabels = new ArrayList<>();
+		materialLabels.add("None");
+		DynamicRegistryManagerHolder.get().getOptional(RegistryKeys.TRIM_MATERIAL).ifPresent(reg -> {
+			List<Map.Entry<String, RegistryEntry<ArmorTrimMaterial>>> entries = new ArrayList<>();
+			reg.streamEntries().forEach(entry -> {
+				Identifier id = entry.registryKey().getValue();
+				String label = id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+				entries.add(Map.entry(label, entry));
+			});
+			entries.sort((a, b) -> a.getKey().compareToIgnoreCase(b.getKey()));
+			for (Map.Entry<String, RegistryEntry<ArmorTrimMaterial>> e : entries) {
+				trimMaterials.put(e.getKey(), e.getValue());
+				materialLabels.add(e.getKey());
+			}
+		});
+
+		ArmorTrim curTrim = item.get(DataComponentTypes.TRIM);
+		String curPatternLabel = "None";
+		String curMaterialLabel = "None";
+		if (curTrim != null) {
+			curPatternLabel = curTrim.pattern().getKey().map(k -> {
+				Identifier id = k.getValue();
+				return id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+			}).orElse("None");
+			if (!patternLabels.contains(curPatternLabel)) curPatternLabel = "None";
+			curMaterialLabel = curTrim.material().getKey().map(k -> {
+				Identifier id = k.getValue();
+				return id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+			}).orElse("None");
+			if (!materialLabels.contains(curMaterialLabel)) curMaterialLabel = "None";
+		}
+
+		ConfigValueDropdown<String> trimPatternDrop = ConfigValueDropdown.forList(curPatternLabel, "None", patternLabels);
+		ConfigValueDropdown<String> trimMaterialDrop = ConfigValueDropdown.forList(curMaterialLabel, "None", materialLabels);
+
+		trimPatternDrop.addValueListener(src -> {
+			if (updating) return;
+			String pat = src.getValidValue();
+			if ("None".equals(pat)) {
+				updating = true;
+				trimMaterialDrop.setValue("None");
+				updating = false;
+				localNBT.getEditableItem().remove(DataComponentTypes.TRIM);
+				checkSave();
+				return;
+			}
+			String mat = trimMaterialDrop.getValidValue();
+			if ("None".equals(mat) && materialLabels.size() > 1) {
+				mat = materialLabels.contains("Gold") ? "Gold" : materialLabels.get(1);
+				updating = true;
+				trimMaterialDrop.setValue(mat);
+				updating = false;
+			}
+			RegistryEntry<ArmorTrimPattern> patEntry = trimPatterns.get(pat);
+			RegistryEntry<ArmorTrimMaterial> matEntry = trimMaterials.get(mat);
+			if (patEntry != null && matEntry != null) {
+				localNBT.getEditableItem().set(DataComponentTypes.TRIM, new ArmorTrim(matEntry, patEntry));
+				checkSave();
+			}
+		});
+
+		trimMaterialDrop.addValueListener(src -> {
+			if (updating) return;
+			String mat = src.getValidValue();
+			if ("None".equals(mat)) {
+				updating = true;
+				trimPatternDrop.setValue("None");
+				updating = false;
+				localNBT.getEditableItem().remove(DataComponentTypes.TRIM);
+				checkSave();
+				return;
+			}
+			String pat = trimPatternDrop.getValidValue();
+			if ("None".equals(pat) && patternLabels.size() > 1) {
+				pat = patternLabels.contains("Silence") ? "Silence" : patternLabels.get(1);
+				updating = true;
+				trimPatternDrop.setValue(pat);
+				updating = false;
+			}
+			RegistryEntry<ArmorTrimPattern> patEntry = trimPatterns.get(pat);
+			RegistryEntry<ArmorTrimMaterial> matEntry = trimMaterials.get(mat);
+			if (patEntry != null && matEntry != null) {
+				localNBT.getEditableItem().set(DataComponentTypes.TRIM, new ArmorTrim(matEntry, patEntry));
+				checkSave();
+			}
+		});
+
 		Runnable refreshUI = () -> {
 			updating = true;
 			ItemStack s = localNBT.getEditableItem();
@@ -327,6 +439,17 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 			canBeSheared.setValue(e != null && e.canBeSheared());
 			slotDrop.setValue(e == null ? "None" : titleCase(e.slot().name()));
 			resistDrop.setValue(resistLabel(s.get(DataComponentTypes.DAMAGE_RESISTANT)));
+			ArmorTrim tr = s.get(DataComponentTypes.TRIM);
+			String trPat = tr != null ? tr.pattern().getKey().map(k -> {
+				Identifier id = k.getValue();
+				return id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+			}).orElse("None") : "None";
+			String trMat = tr != null ? tr.material().getKey().map(k -> {
+				Identifier id = k.getValue();
+				return id.getNamespace().equals("minecraft") ? titleCase(id.getPath()) : id.toString();
+			}).orElse("None") : "None";
+			trimPatternDrop.setValue(patternLabels.contains(trPat) ? trPat : "None");
+			trimMaterialDrop.setValue(materialLabels.contains(trMat) ? trMat : "None");
 			assetIdField.setValue((e != null && e.assetId().isPresent()) ? e.assetId().get().getValue().toString() : "");
 			overlayField.setValue((e != null && e.cameraOverlay().isPresent()) ? e.cameraOverlay().get().toString() : "");
 			equipSoundField.setValue(e != null ? e.equipSound().getIdAsString() : "");
@@ -347,6 +470,7 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		actions.setConfigurable("reset_all", new ConfigButton(130, TextInst.of("Reset to Defaults"), btn -> {
 			ItemStack stack = localNBT.getEditableItem();
 			restoreDefault(stack, DataComponentTypes.EQUIPPABLE);
+			restoreDefault(stack, DataComponentTypes.TRIM);
 			restoreDefault(stack, DataComponentTypes.GLIDER);
 			restoreDefault(stack, DataComponentTypes.DAMAGE_RESISTANT);
 			restoreDefault(stack, DataComponentTypes.DEATH_PROTECTION);
@@ -374,6 +498,8 @@ public class GearScreen extends LocalEditorScreen<LocalItem> {
 		// 3. Dropdowns
 		config.setConfigurable("slot", new ConfigItem<>(TextInst.of("Wearable Slot"), slotDrop));
 		config.setConfigurable("resist", new ConfigItem<>(TextInst.of("Damage Resistance"), resistDrop));
+		config.setConfigurable("trim_pattern", new ConfigItem<>(TextInst.of("Armor Trim Pattern"), trimPatternDrop));
+		config.setConfigurable("trim_material", new ConfigItem<>(TextInst.of("Armor Trim Material"), trimMaterialDrop));
 
 		// 4. Number & Text fields with Default buttons
 		config.setConfigurable("max_damage", withDefault("Max Durability", maxDmg, () -> {

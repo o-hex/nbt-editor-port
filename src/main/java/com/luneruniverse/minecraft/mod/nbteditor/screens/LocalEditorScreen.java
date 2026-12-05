@@ -224,7 +224,7 @@ public abstract class LocalEditorScreen<L extends LocalNBT> extends OverlaySuppo
 	public void close() {
 		closeSafely(() -> {
 			if (backScreen instanceof LocalFactoryScreen<?>) {
-				client.setScreen(new LocalFactoryScreen<>(ref));
+				client.setScreen(new LocalFactoryScreen<>(ItemReference.toItemStackRef(ref)));
 			} else if (backScreen != null) {
 				FactoryLink<L> link = getFactoryLink();
 				if (link != null)

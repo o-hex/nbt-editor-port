@@ -92,7 +92,7 @@ public class LocalFactoryScreen<L extends LocalNBT> extends LocalEditorScreen<L>
 				DataComponentTypes.ITEM_MODEL, DataComponentTypes.DYED_COLOR, DataComponentTypes.TOOLTIP_STYLE,
 				DataComponentTypes.CUSTOM_MODEL_DATA);
 		addItemFactory("nbteditor.gear", GearScreen::new,
-				DataComponentTypes.EQUIPPABLE, DataComponentTypes.GLIDER, DataComponentTypes.DAMAGE_RESISTANT,
+				DataComponentTypes.EQUIPPABLE, DataComponentTypes.TRIM, DataComponentTypes.GLIDER, DataComponentTypes.DAMAGE_RESISTANT,
 				DataComponentTypes.DEATH_PROTECTION, DataComponentTypes.CREATIVE_SLOT_LOCK,
 				DataComponentTypes.MAX_DAMAGE, DataComponentTypes.DAMAGE, DataComponentTypes.REPAIR_COST,
 				DataComponentTypes.ENCHANTABLE, DataComponentTypes.REPAIRABLE, DataComponentTypes.BREAK_SOUND);

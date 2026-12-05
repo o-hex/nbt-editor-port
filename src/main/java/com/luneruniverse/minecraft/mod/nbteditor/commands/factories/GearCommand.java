@@ -3,7 +3,11 @@ package com.luneruniverse.minecraft.mod.nbteditor.commands.factories;
 import static com.luneruniverse.minecraft.mod.nbteditor.multiversion.commands.ClientCommandManager.argument;
 import static com.luneruniverse.minecraft.mod.nbteditor.multiversion.commands.ClientCommandManager.literal;
 
+import java.util.Optional;
+
 import com.luneruniverse.minecraft.mod.nbteditor.commands.ClientCommand;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.DynamicRegistryManagerHolder;
+import com.luneruniverse.minecraft.mod.nbteditor.multiversion.IdentifierInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.TextInst;
 import com.luneruniverse.minecraft.mod.nbteditor.multiversion.commands.FabricClientCommandSource;
 import com.luneruniverse.minecraft.mod.nbteditor.nbtreferences.itemreferences.ItemReference;
@@ -12,6 +16,7 @@ import com.luneruniverse.minecraft.mod.nbteditor.util.MainUtil;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import net.minecraft.component.DataComponentTypes;
@@ -21,8 +26,15 @@ import net.minecraft.component.type.EnchantableComponent;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.equipment.trim.ArmorTrim;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
 
 public class GearCommand extends ClientCommand {
@@ -207,6 +219,42 @@ public class GearCommand extends ClientCommand {
 					ref.saveItem(item, TextInst.literal("Set enchantable value to " + value).formatted(Formatting.GREEN));
 					return Command.SINGLE_SUCCESS;
 				})));
+
+		// trim <pattern> <material> | clear
+		builder.then(literal("trim")
+				.then(literal("clear").executes(context -> {
+					ItemReference ref = ItemReference.getHeldItem();
+					ItemStack item = ref.getItem();
+					item.remove(DataComponentTypes.TRIM);
+					ref.saveItem(item, TextInst.literal("Cleared armor trim").formatted(Formatting.GREEN));
+					return Command.SINGLE_SUCCESS;
+				}))
+				.then(argument("pattern", StringArgumentType.word())
+						.then(argument("material", StringArgumentType.word()).executes(context -> {
+							String patRaw = StringArgumentType.getString(context, "pattern").trim();
+							String matRaw = StringArgumentType.getString(context, "material").trim();
+							Identifier patId = patRaw.contains(":") ? IdentifierInst.of(patRaw) : IdentifierInst.of("minecraft", patRaw);
+							Identifier matId = matRaw.contains(":") ? IdentifierInst.of(matRaw) : IdentifierInst.of("minecraft", matRaw);
+							Optional<RegistryEntry.Reference<ArmorTrimPattern>> patEntry = DynamicRegistryManagerHolder.get()
+									.getOptional(RegistryKeys.TRIM_PATTERN)
+									.flatMap(r -> r.getOptional(RegistryKey.of(RegistryKeys.TRIM_PATTERN, patId)));
+							Optional<RegistryEntry.Reference<ArmorTrimMaterial>> matEntry = DynamicRegistryManagerHolder.get()
+									.getOptional(RegistryKeys.TRIM_MATERIAL)
+									.flatMap(r -> r.getOptional(RegistryKey.of(RegistryKeys.TRIM_MATERIAL, matId)));
+							if (patEntry.isEmpty()) {
+								MainUtil.client.player.sendMessage(TextInst.literal("Unknown trim pattern: " + patId).formatted(Formatting.RED), false);
+								return 0;
+							}
+							if (matEntry.isEmpty()) {
+								MainUtil.client.player.sendMessage(TextInst.literal("Unknown trim material: " + matId).formatted(Formatting.RED), false);
+								return 0;
+							}
+							ItemReference ref = ItemReference.getHeldItem();
+							ItemStack item = ref.getItem();
+							item.set(DataComponentTypes.TRIM, new ArmorTrim(matEntry.get(), patEntry.get()));
+							ref.saveItem(item, TextInst.literal("Applied trim " + patId.getPath() + " (" + matId.getPath() + ")").formatted(Formatting.GREEN));
+							return Command.SINGLE_SUCCESS;
+						}))));
 	}
 
 }
