@@ -261,7 +261,7 @@ public class GradientSelectorWidget {
 				Stop sel = stops.get(selectedStop);
 				addWidget(new MVSliderWidget(rootX, rootY + 76, WIDTH, 18, sel.pos,
 						() -> TextInst.of("Stop #" + (selectedStop + 1) + " Position: " + Math.round(sel.pos * 100) + "%"),
-						val -> sel.pos = (float) val));
+						val -> sel.pos = val.floatValue()));
 
 				// Row 5: HSV ColorSelectorWidget for selected stop (y + 98, areaSize 92)
 				addWidget(new ColorSelectorWidget(rootX, rootY + 98, 92, sel.rgb, newColor -> {
@@ -285,11 +285,11 @@ public class GradientSelectorWidget {
 
 				addWidget(new MVSliderWidget(rootX, rootY + 104, WIDTH, 20, saturation,
 						() -> TextInst.of("Saturation: " + Math.round(saturation * 100) + "%"),
-						val -> saturation = (float) val));
+						val -> saturation = val.floatValue()));
 
 				addWidget(new MVSliderWidget(rootX, rootY + 128, WIDTH, 20, brightness,
 						() -> TextInst.of("Brightness: " + Math.round(brightness * 100) + "%"),
-						val -> brightness = (float) val));
+						val -> brightness = val.floatValue()));
 			}
 
 			// Bottom: Live rendered text preview strip (y + 216)
