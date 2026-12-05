@@ -47,6 +47,7 @@ public class ConfigValueSlider<T extends Number> extends SliderWidget implements
 	
 	@Override
 	public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+		firstDrag = false;
 		super.render(matrices, mouseX, mouseY, delta);
 	}
 	
@@ -56,12 +57,14 @@ public class ConfigValueSlider<T extends Number> extends SliderWidget implements
 	private boolean clicked = false;
 	private double mouseClickX = -1;
 	private double mouseClickY = -1;
+	private boolean firstDrag = false;
 	@Override
 	public boolean mouseClicked(Click click, boolean handled) {
 		boolean output = super.mouseClicked(click, handled);
 		if (output) {
 			mouseClickX = click.x();
 			mouseClickY = click.y();
+			firstDrag = true;
 		}
 		return clicked = output;
 	}
@@ -69,9 +72,18 @@ public class ConfigValueSlider<T extends Number> extends SliderWidget implements
 	protected void onDrag(Click click, double deltaX, double deltaY) {
 		double mouseX = click.x();
 		double mouseY = click.y();
-		if (clicked && MainUtil.equals(mouseX, mouseClickX + deltaX) && MainUtil.equals(mouseY, mouseClickY + deltaY)) {
-			mouseClickX += deltaX;
-			mouseClickY += deltaY;
+		if (clicked) {
+			if (firstDrag) {
+				// For some reason the first onDrag call has inaccurate deltaX and deltaY values when moving the mouse quickly
+				mouseClickX = mouseX;
+				mouseClickY = mouseY;
+			} else if (MainUtil.equals(mouseX, mouseClickX + deltaX) && MainUtil.equals(mouseY, mouseClickY + deltaY)) {
+				mouseClickX += deltaX;
+				mouseClickY += deltaY;
+			} else {
+				clicked = false;
+				return;
+			}
 			super.onDrag(click, deltaX, deltaY);
 		}
 	}

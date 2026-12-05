@@ -220,7 +220,9 @@ public class ListNBTFolder implements NBTFolder<AbstractNbtList> {
 	}
 	
 	private NbtElement getDefaultValue(AbstractNbtList nbt) {
-		int heldType = getHeldType(nbt);
+		int heldType = (nbt instanceof NbtList list && !list.isEmpty())
+				? list.get(list.size() - 1).getType()
+				: getHeldType(nbt);
 		return switch (heldType) {
 			case NbtElement.BYTE_TYPE -> NbtByte.ZERO;
 			case NbtElement.SHORT_TYPE -> NbtShort.of((short) 0);

@@ -30,7 +30,10 @@ public record FancyTextStyleOptionNode(StyleOption option, String value, List<Fa
 			case SHOW_ITEM -> {
 				ItemStack item;
 				try {
-					item = MainUtil.client.player.getInventory().getStack(Integer.parseInt(value));
+					int slot = Integer.parseInt(value);
+					if (slot < 0)
+						throw new NumberFormatException();
+					item = MainUtil.client.player.getInventory().getStack(slot);
 				} catch (NumberFormatException e) {
 					try {
 						item = ItemReference.getHeldItem().getItem();
@@ -38,6 +41,8 @@ public record FancyTextStyleOptionNode(StyleOption option, String value, List<Fa
 						item = ItemStack.EMPTY;
 					}
 				}
+				if (item.isEmpty())
+					yield style;
 				yield style.withHoverEvent(new HoverEvent.ShowItem(item));
 			}
 			case SHOW_ENTITY -> {

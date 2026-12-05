@@ -233,9 +233,10 @@ public class NBTEditorServer implements MVServerNetworking.PlayNetworkStateEvent
 			return;
 		
 		NBTManagers.BLOCK_ENTITY.setNbt(blockEntity, packet.getNbt());
+		blockEntity.markDirty();
+		world.getChunkManager().markForUpdate(packet.getPos());
 		
 		if (packet.isTriggerUpdate()) {
-			blockEntity.markDirty();
 			// Flags arg seems to be unused, and I don't know what it's supposed to be for this
 			world.updateListeners(packet.getPos(), blockEntity.getCachedState(), blockEntity.getCachedState(), 0);
 		}

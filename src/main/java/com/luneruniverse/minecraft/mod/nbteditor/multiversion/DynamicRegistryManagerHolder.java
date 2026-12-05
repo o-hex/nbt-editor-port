@@ -74,6 +74,9 @@ public class DynamicRegistryManagerHolder {
 		});
 		return future;
 	}
+	public static boolean isDefaultManagerLoaded() {
+		return defaultManagerCache.getStatus() == CompletableFutureCache.Status.LOADED;
+	}
 	public static ResourceReload loadDefaultManager() {
 		CompletableFuture<DynamicRegistryManager> future = defaultManagerCache.get();
 		

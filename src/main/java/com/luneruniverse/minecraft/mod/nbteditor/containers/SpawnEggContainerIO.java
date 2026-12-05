@@ -12,7 +12,7 @@ public class SpawnEggContainerIO implements ItemContainerIO {
 	
 	@Override
 	public int getMaxItemSize(ItemStack item) {
-		if (item == null)
+		if (item == null || !isItemReadable(item))
 			return 0;
 		NbtCompound nbt = item.manager$getNbt();
 		NbtCompound entityTag = (nbt == null ? new NbtCompound() : nbt.getCompound(TagNames.ENTITY_TAG).orElse(new NbtCompound()));

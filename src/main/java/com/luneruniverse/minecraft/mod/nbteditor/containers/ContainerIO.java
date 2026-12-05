@@ -26,7 +26,7 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.vehicle.ChestBoatEntity;
+import net.minecraft.entity.vehicle.AbstractChestBoatEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.BundleItem;
 import net.minecraft.item.Item;
@@ -93,7 +93,12 @@ public class ContainerIO {
 	private static final EntityContainerIO BASIC_HORSE_IO = EntityContainerIO.forNBTIO(new SpecificItemsContainerIO("SaddleItem"));
 	private static final EntityContainerIO DONKEY_IO = EntityContainerIO.forNBTIO(new ConcatNonItemNBTContainerIO(new SpecificItemsContainerIO("SaddleItem"), new DonkeyChestContainerIO(false)));
 	private static final EntityContainerIO LLAMA_IO = EntityContainerIO.forNBTIO(new ConcatNonItemNBTContainerIO(new SpecificItemsContainerIO(TagNames.DECOR_ITEM), new DonkeyChestContainerIO(true)));
-	private static final EntityContainerIO CHEST_BOAT_IO = new EntityTagContainerIO(new ConstSizeContainerIO(27));
+	private static final EntityTagContainerIO CHEST_BOAT_IO = new EntityTagContainerIO(new ConstSizeContainerIO(27));
+	private static final EntityTagContainerIO HOPPER_MINECART_IO = new EntityTagContainerIO(new ConstSizeContainerIO(5));
+	private static final EntityContainerIO VILLAGER_IO = EntityContainerIO.forNBTIO(new ConcatNonItemNBTContainerIO(
+			new ArmorHandsContainerIO(), new InventoryListContainerIO("Inventory", 8)));
+	private static final EntityContainerIO ALLAY_IO = EntityContainerIO.forNBTIO(new ConcatNonItemNBTContainerIO(
+			new ArmorHandsContainerIO(), new InventoryListContainerIO("Inventory", 1)));
 	
 	public static void loadClass() {}
 	
@@ -160,6 +165,10 @@ public class ContainerIO {
 		registerEntityIO(EntityType.MULE, DONKEY_IO);
 		registerEntityIO(EntityType.LLAMA, LLAMA_IO);
 		registerEntityIO(EntityType.TRADER_LLAMA, LLAMA_IO);
+		registerEntityIO(EntityType.VILLAGER, VILLAGER_IO);
+		registerEntityIO(EntityType.ALLAY, ALLAY_IO);
+		registerEntityTagIO(Items.CHEST_MINECART, EntityType.CHEST_MINECART, CHEST_BOAT_IO);
+		registerEntityTagIO(Items.HOPPER_MINECART, EntityType.HOPPER_MINECART, HOPPER_MINECART_IO);
 		MVClientNetworking.PlayNetworkStateEvents.Join.EVENT.register(() -> {
 			for (EntityType<?> entityType : MVRegistry.ENTITY_TYPE) {
 				if (ENTITY_IO.containsKey(entityType))
@@ -169,7 +178,7 @@ public class ContainerIO {
 					registerEntityIO(entityType, ARMOR_HANDS_IO.apply(entityType));
 				Version.newSwitch()
 						.range("1.19.0", null, () -> {
-							if (entity instanceof ChestBoatEntity)
+							if (entity instanceof AbstractChestBoatEntity)
 								registerEntityIO(entityType, CHEST_BOAT_IO);
 						})
 						.range(null, "1.18.2", () -> {})

@@ -177,7 +177,8 @@ public class MixinLink {
 		specialNumbers.add(Thread.currentThread());
 		try {
 			// 1.21.11: StringNbtReader API changed to static read(StringReader) method
-			return StringNbtReader.fromOps(net.minecraft.nbt.NbtOps.INSTANCE).read(reader);
+			// .copy() as SnbtParsing caches empty NbtCompound and NbtList instances
+			return StringNbtReader.fromOps(net.minecraft.nbt.NbtOps.INSTANCE).read(reader).copy();
 		} finally {
 			specialNumbers.remove(Thread.currentThread());
 		}
